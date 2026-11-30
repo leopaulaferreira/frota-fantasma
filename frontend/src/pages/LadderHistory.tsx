@@ -1,10 +1,5 @@
-import { useState } from "react";
-import {
-  TrendingUp,
-  Mountain,
-  CalendarDays,
-  Activity,
-} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { TrendingUp, Mountain, CalendarDays, Activity } from "lucide-react";
 import { artInteraction } from "../components/royale";
 import { Link } from "react-router-dom";
 import { Heading, QueryState, Empty } from "../components/ui";
@@ -60,76 +55,224 @@ function Plot({
   points: Point[];
   daily: boolean;
 }) {
-  const values = [...data.points, ...data.closings].map((p) => p.trophies);
-  const low = Math.min(...values) - 1,
-    high = Math.max(...values) + 1;
+  const svg = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(800);
+  const [index, setIndex] = useState<number | null>(null);
+  const gradient = useId();
+  useEffect(() => {
+    const element = svg.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(1, entry.contentRect.width)),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const start = Date.parse(data.start),
     end = Date.parse(data.end);
-  const x = (p: Point) =>
-    65 + (690 * (Date.parse(p.capturedAt) - start)) / Math.max(1, end - start);
-  const y = (v: number) => 170 - ((v - low) / (high - low)) * 145;
+  const all = [
+    ...points,
+    ...data.closings.map((p) => ({ ...p, source: "Fechamento semanal" })),
+  ].sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
+  const active = index === null ? undefined : all[index];
+  const values = [...data.points, ...data.closings].map((p) => p.trophies);
+  const min = Math.min(...values),
+    max = Math.max(...values);
+  const pad = Math.max(2, Math.ceil((max - min) * 0.1));
+  const low = Math.max(0, min - pad),
+    high = max + pad;
+  const left = 54,
+    right = width - 20,
+    bottom = 208;
+  const tx = (time: number) =>
+    left + ((right - left) * (time - start)) / Math.max(1, end - start);
+  const x = (p: Point) => tx(Date.parse(p.capturedAt));
+  const y = (v: number) => bottom - ((bottom - 20) * (v - low)) / (high - low);
+  const segments: Point[][] = [];
+  for (const p of points) {
+    const group = segments.at(-1);
+    const prev = group?.at(-1);
+    const continuous =
+      prev &&
+      (daily
+        ? Date.parse(dayOf(p)) - Date.parse(dayOf(prev)) === 24 * hour
+        : Date.parse(p.capturedAt) - Date.parse(prev.capturedAt) <= hour);
+    if (continuous && group) group.push(p);
+    else segments.push([p]);
+  }
+  const short = end - start <= 24 * hour;
+  const tickStep = short
+    ? (width < 520 ? 6 : 4) * hour
+    : Math.max(1, Math.ceil((end - start) / (24 * hour * 7))) * 24 * hour;
+  const axisFormat = new Intl.DateTimeFormat(
+    "pt-BR",
+    short
+      ? { timeZone: zone, hour: "2-digit", minute: "2-digit" }
+      : {
+          timeZone: zone,
+          day: "2-digit",
+          ...(width >= 520 ? { month: "short" as const } : {}),
+        },
+  );
+  const ticks: number[] = [];
+  for (let t = start; t < end; t += tickStep) ticks.push(t);
+  function inspect(clientX: number, clientY: number, touch: boolean) {
+    const matrix = svg.current?.getScreenCTM();
+    if (!matrix || !all.length) return;
+    const pos = new DOMPoint(clientX, clientY).matrixTransform(
+      matrix.inverse(),
+    );
+    let nearest = 0,
+      nearestX = Infinity,
+      direct = -1,
+      nearestDistance = touch ? 16 : 9;
+    all.forEach((p, i) => {
+      const dx = Math.abs(x(p) - pos.x);
+      if (dx < nearestX) {
+        nearestX = dx;
+        nearest = i;
+      }
+      const distance = Math.hypot(dx, y(p.trophies) - pos.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        direct = i;
+      }
+    });
+    setIndex(
+      direct >= 0 ? direct : nearestX < (touch ? 32 : 20) ? nearest : null,
+    );
+  }
   return (
-    <svg
-      className="ladder-chart"
-      viewBox="0 0 800 210"
-      role="img"
-      aria-label="Histórico de troféus observados"
-    >
-      {[low, Math.round((low + high) / 2), high].map((v, i) => (
-        <g key={i}>
-          <path d={`M60 ${y(v)} H760`} stroke="currentColor" opacity=".18" />
-          <text x="53" y={y(v) + 4} textAnchor="end">
-            {number.format(v)}
-          </text>
-        </g>
-      ))}
-      {points.map((p, i) => {
-        const prev = points[i - 1];
-        const connect =
-          prev &&
-          (daily
-            ? Date.parse(dayOf(p)) - Date.parse(dayOf(prev)) === 86400000
-            : Date.parse(p.capturedAt) - Date.parse(prev.capturedAt) <= hour);
-        return (
-          <g key={p.capturedAt + p.trophies}>
-            {connect && (
-              <line
-                x1={x(prev)}
-                y1={y(prev.trophies)}
-                x2={x(p)}
-                y2={y(p.trophies)}
-                stroke="#79dfce"
-                strokeWidth="2"
+    <div className="ladder-plot">
+      <svg
+        ref={svg}
+        className="ladder-chart"
+        viewBox={`0 0 ${width} 250`}
+        role="img"
+        tabIndex={0}
+        aria-label="Histórico de troféus. Use as setas para percorrer as capturas."
+        onPointerMove={(e) =>
+          inspect(e.clientX, e.clientY, e.pointerType === "touch")
+        }
+        onPointerDown={(e) => inspect(e.clientX, e.clientY, true)}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") setIndex(null);
+        }}
+        onBlur={() => setIndex(null)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setIndex(null);
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            setIndex((i) =>
+              Math.max(
+                0,
+                Math.min(
+                  all.length - 1,
+                  (i ?? (e.key === "ArrowRight" ? -1 : all.length)) +
+                    (e.key === "ArrowRight" ? 1 : -1),
+                ),
+              ),
+            );
+          }
+        }}
+      >
+        <defs>
+          <linearGradient
+            id={gradient}
+            x1="0"
+            x2="0"
+            y1="0"
+            y2="1"
+            gradientUnits="objectBoundingBox"
+          >
+            <stop stopColor="#66e2c9" stopOpacity=".26" />
+            <stop offset="1" stopColor="#66e2c9" stopOpacity=".025" />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3, 4].map((i) => {
+          const v = Math.round(low + ((high - low) * i) / 4);
+          return (
+            <g key={i}>
+              <path
+                d={`M${left} ${y(v)} H${right}`}
+                className="ladder-gridline"
               />
-            )}
-            <circle cx={x(p)} cy={y(p.trophies)} r="3.5" fill="#79dfce">
-              <title>
-                {dateTime(p.capturedAt)} · {number.format(p.trophies)} troféus ·{" "}
-                {p.source}
-              </title>
-            </circle>
+              <text x={left - 8} y={y(v) + 4} textAnchor="end">
+                {number.format(v)}
+              </text>
+            </g>
+          );
+        })}
+        {ticks.map((t) => (
+          <g key={t}>
+            <path
+              d={`M${tx(t)} 20 V${bottom + 4}`}
+              className="ladder-dayline"
+            />
+            <text x={tx(t)} y={bottom + 25} textAnchor="middle">
+              {axisFormat.format(t)}
+            </text>
           </g>
-        );
-      })}
-      {data.closings.map((p) => (
-        <path
-          key={p.week}
-          transform={`translate(${x(p)} ${y(p.trophies)})`}
-          d="M0 -6 L6 0 0 6 -6 0Z"
-          fill="#f2cc7a"
+        ))}
+        {segments.map((group, i) => {
+          const path = group
+            .map((p, j) => (j ? "L" : "M") + x(p) + " " + y(p.trophies))
+            .join(" ");
+          return (
+            <g key={i}>
+              <path
+                fill={`url(#${gradient})`}
+                d={path + ` V${bottom} H${x(group[0])} Z`}
+              />
+              <path className="ladder-trace" d={path} />
+              {group.map((p) => (
+                <circle
+                  key={p.capturedAt + p.trophies}
+                  cx={x(p)}
+                  cy={y(p.trophies)}
+                  r={group.length === 1 ? 3 : 1.8}
+                  fill="#8de8d5"
+                />
+              ))}
+            </g>
+          );
+        })}
+        {data.closings.map((p) => (
+          <path
+            key={p.week}
+            transform={`translate(${x(p)} ${y(p.trophies)})`}
+            d="M0 -6 L6 0 0 6 -6 0Z"
+            fill="#f2cc7a"
+          />
+        ))}
+        {active && (
+          <g className="ladder-cursor">
+            <path d={`M${x(active)} 12 V${bottom}`} strokeDasharray="4 4" />
+            <circle cx={x(active)} cy={y(active.trophies)} r="5" />
+          </g>
+        )}
+      </svg>
+      {active && (
+        <div
+          className="ladder-tooltip"
+          role="status"
+          style={{
+            left: Math.max(
+              6,
+              Math.min(
+                width - 180,
+                x(active) + (x(active) > width / 2 ? -174 : 12),
+              ),
+            ),
+            top: y(active.trophies) > 105 ? 18 : 123,
+          }}
         >
-          <title>
-            Fechamento · {dateTime(p.capturedAt)} · {p.trophies}
-          </title>
-        </path>
-      ))}
-      <text x="60" y="202">
-        {dateTime(data.start)}
-      </text>
-      <text x="760" y="202" textAnchor="end">
-        {dateTime(data.end)}
-      </text>
-    </svg>
+          <strong>{number.format(active.trophies)} troféus</strong>
+          <span>{dateTime(active.capturedAt)}</span>
+          <small>{active.source}</small>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -343,7 +486,9 @@ export function LadderHistory() {
   const monitoring = useApi<Monitoring>("/ladder/monitoring");
   return (
     <div className="ladder-page">
-      <div className="ladder-arena-stage" {...artInteraction}><Heading title="Evolução da Ladder" eyebrow="TROFÉUS DOS MEMBROS" /></div>
+      <div className="ladder-arena-stage" {...artInteraction}>
+        <Heading title="Evolução da Ladder" eyebrow="TROFÉUS DOS MEMBROS" />
+      </div>
       <p className="ladder-context">
         Com o backend ligado, o elenco é consultado a cada 30 minutos.
         Intervalos sem coleta ficam em branco. Horários de São Paulo.

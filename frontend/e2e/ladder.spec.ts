@@ -35,7 +35,11 @@ for (const empty of [false, true]) test(`Ladder: histórico ${empty ? "ausente" 
     await expect(page.getByText("+500", { exact: true })).toBeVisible();
     await expect(page.locator("strong").filter({ hasText: "+200" })).toBeVisible();
     await expect(page.locator("svg[role=img] circle")).toHaveCount(3);
-    await expect(page.locator("svg[role=img] line")).toHaveCount(1);
+    await expect(page.locator(".ladder-trace")).toHaveCount(2);
+    await expect(page.locator(".ladder-dayline")).toHaveCount(7);
+    const dot=page.locator(".ladder-chart circle").first();
+    if(isMobile) await dot.tap(); else await dot.hover();
+    await expect(page.locator(".ladder-tooltip")).toContainText("10.000 troféus");
   }
   await expect(page.getByText("Ainda não há fechamento semanal para este membro no período.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
