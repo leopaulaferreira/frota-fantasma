@@ -73,7 +73,10 @@ test("mostra superação separada da evolução e consulta semanas anteriores", 
   const table = page.getByRole("region", { name: "Acompanhamento do Fantasma Lendário" });
   const row = table.getByRole("row").filter({ hasText: "Membro de teste" });
   await expect(row).toContainText("+200"); await expect(row).toContainText("+700");
-  await expect(table.getByRole("row").filter({ hasText: "Sem histórico" })).toContainText("—");
+  await expect(page.getByText("Sem histórico",{exact:true})).not.toBeVisible();
+  await page.getByText("Fora da classificação (1)").click();
+  await expect(page.getByText("Sem base válida na semana anterior",{exact:true})).toBeVisible();
+  await expect(row.getByText("Ver trajetória")).toHaveAttribute("href",/tag=%23AAA.*from=2026-11-30/);
   await expect(page.locator(".legendary-card .award-winner")).toHaveText("Membro de teste");
   await expect(page.locator(".legendary-card")).toContainText("11.000");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -139,4 +142,26 @@ test("administrador registra o elenco uma vez e vê o horário e a validade", as
   await page.reload();
   await expect(button).toBeDisabled();
   expect(writes).toBe(1);
+});
+
+test("explica o desempate e abre a semana e o membro da disputa", async ({page}) => {
+  const data=result();
+  const cycle=data.result!.cycle;
+  cycle.recordSource="WEEKLY_CLOSING";
+  cycle.closesAt="2026-12-07T03:00:00Z";
+  const first={...candidate,capturedAt:"2026-12-07T02:45:00Z",warMedals:1700};
+  data.result!.candidates=[first,{...first,tag:"#BBB",position:2,warMedals:1600}];
+  await page.route("**/api/legendary-awards?*",route=>route.fulfill({json:data}));
+  await page.route("**/api/ladder/timeline?*",route=>route.fulfill({json:{
+    tag:"#AAA",members:[{tag:"#AAA",name:first.name,active:true}],start:"2026-11-30T03:00:00Z",end:"2026-12-07T03:00:00Z",
+    points:[{capturedAt:first.capturedAt,trophies:first.trophies,source:"Elenco"}],
+    closings:[{week:cycle.week,trophies:first.trophies,capturedAt:first.capturedAt,source:cycle.recordSource,era:cycle.recordEra}]
+  }}));
+  await page.goto("/premiacoes");
+  await expect(page.locator(".legendary-card")).toContainText("O desempate foi pelas medalhas de guerra");
+  await page.getByRole("link",{name:"Ver trajetória"}).first().click();
+  await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#AAA");
+  await expect(page.getByLabel("De",{exact:true})).toHaveValue("2026-11-30");
+  await expect(page.getByLabel("Até",{exact:true})).toHaveValue("2026-12-06");
+  await expect(page.getByText(/O losango dourado marca/)).toBeVisible();
 });

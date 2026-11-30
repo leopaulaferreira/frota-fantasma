@@ -70,25 +70,63 @@ const statuses: Record<string, string> = {
 function cycleMessage(result: LegendaryOverview["result"] | undefined) {
   if (!result) return "Aguardando dados para comparação";
   switch (result.cycle.status) {
-    case "AWAITING_WAR": return "Troféus do fechamento registrados. Aguardando confirmação de medalhas e decks.";
-    case "COLLECTING": return "Apuração em andamento. Aguardando as capturas do ciclo.";
-    case "MISSED": return "Semana sem captura válida. Sem vencedor neste ciclo.";
-    case "INCOMPLETE": return "Dados insuficientes para confirmar o resultado. Sem vencedor neste ciclo.";
-    default: return result.candidates.length && result.candidates.every(c => c.previousRecord === null)
-      ? "Base registrada para a próxima disputa." : "Sem vencedor neste ciclo.";
+    case "AWAITING_WAR":
+      return "Troféus do fechamento registrados. Aguardando confirmação de medalhas e decks.";
+    case "COLLECTING":
+      return "Apuração em andamento. Aguardando as capturas do ciclo.";
+    case "MISSED":
+      return "Semana sem captura válida. Sem vencedor neste ciclo.";
+    case "INCOMPLETE":
+      return "Dados insuficientes para confirmar o resultado. Sem vencedor neste ciclo.";
+    default:
+      return result.candidates.length &&
+        result.candidates.every((c) => c.previousRecord === null)
+        ? "Base registrada para a próxima disputa."
+        : "Sem vencedor neste ciclo.";
   }
 }
 
-function WinnerSummary({winner, result}: {winner: LegendaryCandidate; result: NonNullable<LegendaryOverview["result"]>}) {
-  const [copied,setCopied] = useState("");
-  const tied = result.candidates.filter(c => c.eligible && c.tag !== winner.tag && c.improvement === winner.improvement);
+function WinnerSummary({
+  winner,
+  result,
+}: {
+  winner: LegendaryCandidate;
+  result: NonNullable<LegendaryOverview["result"]>;
+}) {
+  const [copied, setCopied] = useState("");
+  const tied = result.candidates.filter(
+    (c) =>
+      c.eligible &&
+      c.tag !== winner.tag &&
+      c.improvement === winner.improvement,
+  );
   let decision = "";
-  if (tied.some(c => c.warMedals === winner.warMedals)) decision = "Com superação e medalhas iguais, a ordem das tags decidiu.";
+  if (tied.some((c) => c.warMedals === winner.warMedals))
+    decision = "Com superação e medalhas iguais, a ordem das tags decidiu.";
   else if (tied.length) decision = "O desempate foi pelas medalhas de guerra.";
   const text = `Fantasma Lendário · ${result.cycle.official ? "Oficial" : "Experimental"} · ${date(result.cycle.week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
-  return <div className="legendary-verdict"><p>{text} {decision}</p>
-    <button onClick={async()=>{try {await navigator.clipboard.writeText([text,decision].filter(Boolean).join(" "));setCopied("Resumo copiado.");} catch {setCopied("Selecione o resumo acima para copiar.");}}}>Copiar resumo</button>
-    <small role="status">{copied}</small></div>;
+  return (
+    <div className="legendary-verdict">
+      <p>
+        {text} {decision}
+      </p>
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(
+              [text, decision].filter(Boolean).join(" "),
+            );
+            setCopied("Resumo copiado.");
+          } catch {
+            setCopied("Selecione o resumo acima para copiar.");
+          }
+        }}
+      >
+        Copiar resumo
+      </button>
+      <small role="status">{copied}</small>
+    </div>
+  );
 }
 
 export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
@@ -99,7 +137,10 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
   const winner = result?.candidates.find((c) => c.tag === cycle?.winnerTag);
   const source = cycle?.recordSource ?? data?.recordSource;
   return (
-    <article className="royale-award award-03 legendary-card" {...artInteraction}>
+    <article
+      className="royale-award award-03 legendary-card"
+      {...artInteraction}
+    >
       <div className="award-stage" aria-hidden="true">
         <div className="art-light" />
         <span className="award-number">04</span>
@@ -108,7 +149,9 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
       </div>
       <div className="award-content">
         <small className="eyebrow">
-          {(cycle?.official ?? data?.official) ? "RESULTADO OFICIAL" : "RESULTADO EXPERIMENTAL"}
+          {(cycle?.official ?? data?.official)
+            ? "RESULTADO OFICIAL"
+            : "RESULTADO EXPERIMENTAL"}
         </small>
         <div className="award-title-row">
           <h3>Fantasma Lendário</h3>
@@ -125,7 +168,9 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
         <small className="muted">
           {source === "OFFICIAL_API"
             ? "Recorde oficial da Ladder"
-            : source === "WEEKLY_CLOSING" ? "Recorde dos fechamentos semanais" : "Recorde observado da Ladder"}
+            : source === "WEEKLY_CLOSING"
+              ? "Recorde dos fechamentos semanais"
+              : "Recorde observado da Ladder"}
           {cycle ? " · " + date(cycle.week) : ""}
         </small>
         {winner ? (
@@ -165,9 +210,7 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
             <WinnerSummary key={cycle!.week} winner={winner} result={result!} />
           </>
         ) : (
-          <p className="muted">
-            {cycleMessage(result)}
-          </p>
+          <p className="muted">{cycleMessage(result)}</p>
         )}
       </div>
       {createPortal(
@@ -192,12 +235,16 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
             <h3>
               {source === "OFFICIAL_API"
                 ? "Recorde informado pela API oficial"
-                : source === "WEEKLY_CLOSING" ? "Recorde dos fechamentos semanais" : "Recorde observado pelo sistema"}
+                : source === "WEEKLY_CLOSING"
+                  ? "Recorde dos fechamentos semanais"
+                  : "Recorde observado pelo sistema"}
             </h3>
             <p>
               {source === "OFFICIAL_API"
                 ? "A comparação usa o recorde da Ladder informado nos perfis oficiais, na versão validada para este ciclo."
-                : source === "WEEKLY_CLOSING" ? "Usamos os troféus do último elenco coletado até o fechamento semanal e comparamos com o maior fechamento anterior desta versão. Se o recorde era 10.000 e o membro fechou com 10.100, a superação é de 100, mesmo que ele tenha chegado a 10.498 durante a semana." : "Usamos o maior número de troféus da Ladder observado pelo Frota Analytics nesta versão do acompanhamento. Esse valor não representa necessariamente o recorde histórico oficial da conta."}
+                : source === "WEEKLY_CLOSING"
+                  ? "Usamos os troféus do último elenco coletado até o fechamento semanal e comparamos com o maior fechamento anterior desta versão. Se o recorde era 10.000 e o membro fechou com 10.100, a superação é de 100, mesmo que ele tenha chegado a 10.498 durante a semana."
+                  : "Usamos o maior número de troféus da Ladder observado pelo Frota Analytics nesta versão do acompanhamento. Esse valor não representa necessariamente o recorde histórico oficial da conta."}
             </p>
             <p>
               A superação compara recordes. Perder troféus e recuperar o valor
@@ -205,9 +252,10 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
               acompanhamento.
             </p>
             <p>
-              Para concorrer, é preciso obter pelo menos 1.600 medalhas, usar exatamente 16 decks, cumprir um ciclo completo no
-              clã e superar o recorde com uma base anterior válida. O líder fica fora da disputa.
-              Desempate por medalhas de guerra e depois por tag.
+              Para concorrer, é preciso obter pelo menos 1.600 medalhas, usar
+              exatamente 16 decks, cumprir um ciclo completo no clã e superar o
+              recorde com uma base anterior válida. O líder fica fora da
+              disputa. Desempate por medalhas de guerra e depois por tag.
             </p>
             <p>
               O mesmo membro pode vencer em semanas consecutivas. Esta categoria
@@ -218,12 +266,13 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
                 "A primeira coleta estabelece a base de comparação. Ainda não há vencedor."}
             </p>
             {data?.recordSource === "WEEKLY_CLOSING" && (
-              <p>A disputa fecha na virada de domingo para segunda, à meia-noite de São Paulo.</p>
+              <p>
+                A disputa fecha na virada de domingo para segunda, à meia-noite
+                de São Paulo.
+              </p>
             )}
             {cycle && (
-              <p>
-                Encerramento em {saoPaulo(cycle.closesAt)} (São Paulo).
-              </p>
+              <p>Encerramento em {saoPaulo(cycle.closesAt)} (São Paulo).</p>
             )}
             <p>
               {data?.enabled
@@ -267,24 +316,158 @@ function ClosingRoster() {
   const status = useApi<RosterReceipt>(path, 60000);
   const capture = useMutation({
     mutationFn: () => api<RosterReceipt>(path, {}),
-    onSuccess: receipt => client.setQueryData([path], receipt),
+    onSuccess: (receipt) => client.setQueryData([path], receipt),
   });
   const receipt = status.data;
   return (
     <section aria-label="Captura semanal do elenco">
       <h3>Elenco para o fechamento</h3>
-      <p>Domingo, das 22h à meia-noite de São Paulo. Uma coleta automática válida já atende ao fechamento.</p>
-      <button disabled={!receipt?.windowOpen || receipt.valid || capture.isPending}
-        onClick={() => capture.mutate()}>
+      <p>
+        Domingo, das 22h à meia-noite de São Paulo. Uma coleta automática válida
+        já atende ao fechamento.
+      </p>
+      <button
+        disabled={!receipt?.windowOpen || receipt.valid || capture.isPending}
+        onClick={() => capture.mutate()}
+      >
         {capture.isPending ? "Capturando elenco…" : "Capturar elenco agora"}
       </button>
       <p role="status">
         {receipt?.capturedAt
           ? `Captura de ${saoPaulo(receipt.capturedAt)} (São Paulo) · ${receipt.members} membros registrados · ${receipt.valid ? "Válida" : "Inválida"} para o fechamento de ${date(receipt.week)}.`
-          : receipt && `Aguardando captura para o fechamento de ${date(receipt.week)}.`}
+          : receipt &&
+            `Aguardando captura para o fechamento de ${date(receipt.week)}.`}
       </p>
-      {receipt?.valid && receipt.windowOpen && <p>Você já pode desligar o computador. A apuração retoma quando o backend iniciar após as 06h de segunda.</p>}
-      {(capture.error || status.error) && <p role="alert">{(capture.error || status.error)?.message}</p>}
+      {receipt?.valid && receipt.windowOpen && (
+        <p>
+          Você já pode desligar o computador. A apuração retoma quando o backend
+          iniciar após as 06h de segunda.
+        </p>
+      )}
+      {(capture.error || status.error) && (
+        <p role="alert">{(capture.error || status.error)?.message}</p>
+      )}
+    </section>
+  );
+}
+
+function trajectory(member: LegendaryCandidate, week: string) {
+  const monday = Date.parse(week + "T00:00:00Z");
+  const day = (offset: number) =>
+    new Date(monday + offset * 86400000).toISOString().slice(0, 10);
+  const captureDay =
+    member.capturedAt &&
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(member.capturedAt),
+    );
+  const params = new URLSearchParams({
+    tag: member.tag,
+    from: day(-7),
+    to: captureDay && captureDay >= week ? captureDay : day(-1),
+    week,
+  });
+  return "/ladder?" + params;
+}
+
+function Classification({
+  result,
+}: {
+  result: NonNullable<LegendaryOverview["result"]>;
+}) {
+  const { cycle, candidates } = result;
+  const ranked = candidates.filter((c) => c.eligible);
+  const others = candidates.filter((c) => !c.eligible);
+  const final = cycle.status === "COMPLETE";
+  function reasons(c: LegendaryCandidate) {
+    return c.reasons
+      .map((reason) => {
+        if (reason.includes("16 decks") && c.decksUsed !== null)
+          return `${c.decksUsed} decks usados (exigidos 16)`;
+        if (reason.includes("1.600 medalhas") && c.warMedals !== null)
+          return `${value(c.warMedals)} de 1.600 medalhas`;
+        if (
+          reason === "Sem superação positiva do recorde" &&
+          c.previousRecord !== null &&
+          c.trophies !== null
+        )
+          return `Fechamento de ${value(c.trophies)} · recorde anterior de ${value(c.previousRecord)}`;
+        return reason;
+      })
+      .join(" · ");
+  }
+  return (
+    <section className="panel legendary-classification">
+      <h3>Classificação da semana</h3>
+      {final && ranked.length > 0 ? (
+        <div
+          className="table-scroll"
+          role="region"
+          aria-label="Acompanhamento do Fantasma Lendário"
+          tabIndex={0}
+        >
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Posição",
+                  "Membro",
+                  "Superação",
+                  "Recorde anterior",
+                  "Fechamento",
+                  "Evolução líquida",
+                  "Medalhas",
+                  "Decks",
+                  "Histórico",
+                ].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.map((c) => (
+                <tr key={c.tag}>
+                  <td>{c.position}º</td>
+                  <th scope="row">
+                    <Link to={"/membros/" + encodeURIComponent(c.tag)}>
+                      {c.name}
+                    </Link>
+                  </th>
+                  <td>
+                    <strong>{delta(c.improvement)}</strong>
+                  </td>
+                  <td>{value(c.previousRecord)}</td>
+                  <td>{value(c.trophies)}</td>
+                  <td>{delta(c.netChange)}</td>
+                  <td>{value(c.warMedals)}</td>
+                  <td>{value(c.decksUsed)}</td>
+                  <td>
+                    <Link to={trajectory(c, cycle.week)}>Ver trajetória</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>{cycleMessage(result)}</p>
+      )}
+      {others.length > 0 && (
+        <details key={cycle.week}>
+          <summary>
+            {final ? "Fora da classificação" : "Situação dos membros"} (
+            {others.length})
+          </summary>
+          <ul>
+            {others.map((c) => (
+              <li key={c.tag}>
+                <strong>{c.name}</strong>
+                <span>{reasons(c)}</span>
+                <Link to={trajectory(c, cycle.week)}>Ver trajetória</Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
@@ -300,8 +483,10 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
   const data = q.data;
   const result = data?.result;
   const cycle = result?.cycle;
-  const rosterAt = cycle?.recordSource === "WEEKLY_CLOSING"
-    ? result?.candidates.find(member => member.capturedAt)?.capturedAt : null;
+  const rosterAt =
+    cycle?.recordSource === "WEEKLY_CLOSING"
+      ? result?.candidates.find((member) => member.capturedAt)?.capturedAt
+      : null;
   return (
     <section className="legendary-section" aria-label="Fantasma Lendário">
       <div className="awards awards-four">
@@ -314,7 +499,9 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
       <QueryState query={q}>
         {data && (
           <>
-            {admin && data.recordSource === "WEEKLY_CLOSING" && <ClosingRoster />}
+            {admin && data.recordSource === "WEEKLY_CLOSING" && (
+              <ClosingRoster />
+            )}
             <div className="toolbar">
               <Badge
                 value={
@@ -366,96 +553,21 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
               )}
             </div>
             {rosterAt && cycle && (
-              <p>Troféus registrados em {saoPaulo(rosterAt)} (São Paulo).
-                {Date.parse(cycle.closesAt) - Date.parse(rosterAt) > 60 * 60 * 1000 &&
+              <p>
+                Troféus registrados em {saoPaulo(rosterAt)} (São Paulo).
+                {Date.parse(cycle.closesAt) - Date.parse(rosterAt) >
+                  60 * 60 * 1000 &&
                   " Coleta atrasada em relação ao corte (mais de uma hora)."}
               </p>
             )}
-            {cycle?.recordSource === "WEEKLY_CLOSING" && cycle.status === "MISSED" && (
-              <p>Sem coleta válida de troféus nas duas horas anteriores ao corte.</p>
-            )}
-            <h3>Candidatos do ciclo</h3>
-            {!result?.candidates.length ? (
-              <Empty>
-                Sem perfis coletados neste ciclo. Nenhum valor ausente é tratado
-                como zero.
-              </Empty>
-            ) : (
-              <>
-                <p className="muted">
-                  Troféus e recordes são exclusivos do Caminho de Troféus. “—”
-                  indica dado indisponível. Posição considera apenas membros
-                  elegíveis.
+            {cycle?.recordSource === "WEEKLY_CLOSING" &&
+              cycle.status === "MISSED" && (
+                <p>
+                  Sem coleta válida de troféus nas duas horas anteriores ao
+                  corte.
                 </p>
-                <div
-                  className="table-scroll legendary-table"
-                  role="region"
-                  aria-label="Acompanhamento do Fantasma Lendário"
-                  tabIndex={0}
-                >
-                  <table>
-                    <caption className="legendary-caption">
-                      Candidatos do Fantasma Lendário · encerramento em{" "}
-                      {date(cycle!.week)}
-                    </caption>
-                    <thead>
-                      <tr>
-                        {[
-                          "Posição",
-                          "Jogador",
-                          "Troféus anteriores",
-                          "Troféus atuais",
-                          "Evolução líquida",
-                          "Recorde anterior",
-                          "Recorde atual",
-                          "Superação",
-                          "Medalhas de guerra",
-                          "Decks",
-                          "Elegibilidade",
-                          "Motivo de inelegibilidade",
-                        ].map((h) => (
-                          <th key={h} scope="col">
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.candidates.map((c) => (
-                        <tr key={c.tag}>
-                          <td>{value(c.position)}</td>
-                          <th scope="row">
-                            <Link to={"/membros/" + encodeURIComponent(c.tag)}>
-                              {c.name}
-                            </Link>
-                            <small className="muted">{c.tag}</small>
-                          </th>
-                          <td>{value(c.previousTrophies)}</td>
-                          <td>{value(c.trophies)}</td>
-                          <td>{delta(c.netChange)}</td>
-                          <td>{value(c.previousRecord)}</td>
-                          <td>{value(c.record)}</td>
-                          <td>
-                            <strong>{delta(c.improvement)}</strong>
-                          </td>
-                          <td>{value(c.warMedals)}</td>
-                          <td>{value(c.decksUsed)}</td>
-                          <td>
-                            <Badge
-                              value={c.eligible ? "Elegível" : "Não elegível"}
-                            />
-                          </td>
-                          <td>
-                            {c.reasons.join("; ") ||
-                              "Todos os critérios atendidos"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
+              )}
+            {result && <Classification result={result} />}
           </>
         )}
       </QueryState>

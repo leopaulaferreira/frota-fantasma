@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { TrendingUp, Mountain, CalendarDays, Activity } from "lucide-react";
 import { artInteraction } from "../components/royale";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Heading, QueryState, Empty } from "../components/ui";
 import { useApi, date } from "../lib/api";
 
@@ -472,10 +472,13 @@ function TrophyHistory({ data }: { data: History }) {
 }
 
 export function LadderHistory() {
-  const [tag, setTag] = useState("");
-  const [period, setPeriod] = useState("7");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [search] = useSearchParams();
+  const [tag, setTag] = useState(search.get("tag") || "");
+  const [period, setPeriod] = useState(
+    search.has("from") && search.has("to") ? "custom" : "7",
+  );
+  const [from, setFrom] = useState(search.get("from") || "");
+  const [to, setTo] = useState(search.get("to") || "");
   const params = new URLSearchParams({
     days: period === "custom" ? "7" : period,
   });
@@ -546,6 +549,18 @@ export function LadderHistory() {
           </>
         )}
       </div>
+      {search.get("week") &&
+        tag === search.get("tag") &&
+        period === "custom" &&
+        from === search.get("from") &&
+        to === search.get("to") && (
+          <p className="callout">
+            Trajetória da disputa de {date(search.get("week"))}.{" "}
+            {q.data?.closings.some((c) => c.week === search.get("week"))
+              ? "O losango dourado marca a captura do fechamento."
+              : "Consulte as leituras disponíveis no período."}
+          </p>
+        )}
       <QueryState query={q}>
         {q.data && <TrophyHistory key={params.toString()} data={q.data} />}
       </QueryState>

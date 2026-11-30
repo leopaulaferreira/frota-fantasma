@@ -279,3 +279,10 @@ main details.ladder-monitor > summary { display: flex; align-items: center; gap:
 .ladder-monitor summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-left: auto; }
 .ladder-monitor[open] summary::after { transform: rotate(225deg); }
 main details.ladder-monitor[open] { padding-bottom: 16px; }
+.legendary-verdict p { line-height: 1.55; font-size: .88rem; }
+.legendary-verdict small { display: block; color: var(--state-success); }
+.legendary-classification details { margin-top: 1rem; }
+.legendary-classification summary { cursor: pointer; padding: .5rem 0; }
+.legendary-classification ul { list-style: none; padding: 0; }
+.legendary-classification li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .7rem 0; border-top: 1px solid var(--border); }
+.legendary-classification li span { flex: 1 1 18rem; color: var(--text-secondary); }
