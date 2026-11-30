@@ -1,0 +1,88 @@
+package com.frotafantasma.analytics.ladder;
+import java.time.*;
+import java.util.*;
+import com.frotafantasma.analytics.config.ClashRoyaleProperties;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import jakarta.validation.constraints.*;
+@RestController
+@RequestMapping("/api/ladder")
+public class LadderController {
+    private final LadderService service;
+    private final LadderRepository repository;
+    private final ClashRoyaleProperties api;
+    private final JdbcTemplate sql;
+    private final Clock clock;
+    public LadderController(LadderService service,LadderRepository repository,ClashRoyaleProperties api,JdbcTemplate sql,Clock clock) {
+        this.service=service;this.repository=repository;this.api=api;this.sql=sql;this.clock=clock;
+    }
+    @GetMapping("/monitoring") public LadderDtos.Monitoring monitoring(@RequestParam(defaultValue="0") @Min(0) @Max(10000) int page) { return service.monitoring(page); }
+    @PostMapping("/collect") public LadderDtos.Monitoring collect() { service.collect();return service.monitoring(0); }
+    public record Closing(String tag,LocalDate week,int trophies,String source,String era,Instant capturedAt) {}
+    public record History(LocalDate from,LocalDate to,List<LadderDtos.Member> members,List<LadderDtos.Snapshot> daily,List<Closing> closings) {}
+    public record Observation(Instant capturedAt,int trophies,String source) {}
+    public record Timeline(Instant start,Instant end,String tag,List<LadderDtos.Member> members,
+                           List<Observation> points,List<Closing> closings) {}
+
+    @GetMapping("/timeline")
+    public Timeline timeline(@RequestParam(required=false) String tag,
+                             @RequestParam(defaultValue="7") int days,
+                             @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
+        Instant now = clock.instant();
+        if (!List.of(1,7,30,90).contains(days))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Período inválido");
+        LocalDate today = now.atZone(LadderService.ZONE).toLocalDate();
+        LocalDate last = to == null ? today : to;
+        LocalDate first = from == null ? last.minusDays(days-1) : from;
+        if (first.isAfter(last) || java.time.temporal.ChronoUnit.DAYS.between(first,last)>366)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Intervalo deve ter até 366 dias");
+        Instant start = days==1 && from==null && to==null ? now.minus(Duration.ofDays(1))
+                : first.atStartOfDay(LadderService.ZONE).toInstant();
+        Instant end = last.equals(today) ? now : last.plusDays(1).atStartOfDay(LadderService.ZONE).toInstant();
+        var members = sql.query("""
+            select p.player_tag,p.name,coalesce(p.active and c.tag=?,false) active from player p
+            left join clan c on c.id=p.clan_id
+            where exists(select 1 from clan_membership_history h join clan hc on hc.id=h.clan_id
+                where h.player_id=p.id and hc.tag=? and h.source='DIRECT_API')
+               or exists(select 1 from ladder_snapshot s where s.player_tag=p.player_tag and s.clan_tag=? and s.kind<>'DIAGNOSTIC')
+            order by active desc,lower(p.name),p.player_tag
+            """,(r,n)->new LadderDtos.Member(r.getString(1),r.getString(2),r.getBoolean(3)),api.clanTag(),api.clanTag(),api.clanTag());
+        String selected = tag==null && !members.isEmpty() ? members.getFirst().tag() : tag;
+        var begin = LadderRepository.ts(start);
+        var until = LadderRepository.ts(end);
+        var points = sql.query("""
+            select captured_at,trophies,string_agg(distinct origin,' + ' order by origin) from (
+                select h.captured_at,h.trophies,'Elenco' as origin from clan_membership_history h
+                join player p on p.id=h.player_id join clan c on c.id=h.clan_id
+                where c.tag=? and p.player_tag=? and h.source='DIRECT_API' and h.trophies>=0
+                  and h.captured_at>=? and h.captured_at<?
+                union all
+                select captured_at,trophies,'Perfil diário' from ladder_snapshot
+                where clan_tag=? and player_tag=? and kind<>'DIAGNOSTIC' and captured_at>=? and captured_at<?
+            ) readings group by captured_at,trophies order by captured_at,trophies
+            """,(r,n)->new Observation(r.getTimestamp(1).toInstant(),r.getInt(2),r.getString(3)),
+                api.clanTag(),selected,begin,until,api.clanTag(),selected,begin,until);
+        var closings=sql.query("""
+            select s.player_tag,s.week,s.trophies,c.record_source,c.record_era,s.captured_at
+            from legendary_snapshot s join legendary_cycle c using(clan_tag,week)
+            where s.clan_tag=? and s.player_tag=? and s.captured_at>=? and s.captured_at<? order by s.captured_at
+            """,(r,n)->new Closing(r.getString(1),r.getObject(2,LocalDate.class),r.getInt(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),
+                api.clanTag(),selected,begin,until);
+        return new Timeline(start,end,selected,members,points,closings);
+    }
+    @GetMapping public History history(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
+        if(to==null) to=clock.instant().atZone(LadderService.ZONE).toLocalDate();
+        if(from==null) from=to.minusDays(90);
+        if(from.isAfter(to) || java.time.temporal.ChronoUnit.DAYS.between(from,to)>366) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Intervalo deve ter até 366 dias");
+        final var start=from;
+        var daily=repository.history(api.clanTag(),to).stream().filter(s->!s.date().isBefore(start)).toList();
+        var closings=sql.query("""
+            select s.player_tag,s.week,s.trophies,c.record_source,c.record_era,s.captured_at
+            from legendary_snapshot s join legendary_cycle c using(clan_tag,week)
+            where s.clan_tag=? and s.week between ? and ? and s.captured_at is not null order by s.week,s.player_tag
+            """,(r,n)->new Closing(r.getString(1),r.getObject(2,LocalDate.class),r.getInt(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),api.clanTag(),from,to);
+        return new History(from,to,repository.members(api.clanTag()),daily,closings);
+    }
+}
