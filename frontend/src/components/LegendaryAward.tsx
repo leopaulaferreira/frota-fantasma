@@ -2,7 +2,9 @@ import { useState, useRef, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { date, format, useApi } from "../lib/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAdmin } from "../lib/auth";
+import { api, date, format, useApi } from "../lib/api";
 import { Badge, Empty, QueryState } from "./ui";
 import { art, artInteraction } from "./royale";
 
@@ -26,7 +28,7 @@ export type LegendaryCandidate = {
 export type LegendaryOverview = {
   enabled: boolean;
   official: boolean;
-  recordSource: "OBSERVED" | "OFFICIAL_API";
+  recordSource: "OBSERVED" | "OFFICIAL_API" | "WEEKLY_CLOSING";
   recordEra: string;
   nextCollectionAt: string;
   weeks: string[];
@@ -39,7 +41,7 @@ export type LegendaryOverview = {
       deadline: string;
       finalizedAt: string | null;
       status: string;
-      recordSource: "OBSERVED" | "OFFICIAL_API";
+      recordSource: "OBSERVED" | "OFFICIAL_API" | "WEEKLY_CLOSING";
       recordEra: string;
       official: boolean;
       winnerTag: string | null;
@@ -58,7 +60,7 @@ const saoPaulo = (s: string) =>
     timeZone: "America/Sao_Paulo",
   }).format(new Date(s));
 const statuses: Record<string, string> = {
-  COLLECTING: "Coletando perfis",
+  COLLECTING: "Apuração em andamento",
   AWAITING_WAR: "Aguardando guerra oficial",
   COMPLETE: "Ciclo concluído",
   INCOMPLETE: "Dados incompletos",
@@ -99,7 +101,7 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
         <small className="muted">
           {source === "OFFICIAL_API"
             ? "Recorde oficial da Ladder"
-            : "Recorde observado da Ladder"}
+            : source === "WEEKLY_CLOSING" ? "Recorde dos fechamentos semanais" : "Recorde observado da Ladder"}
           {cycle ? " · " + date(cycle.week) : ""}
         </small>
         {winner ? (
@@ -168,12 +170,12 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
             <h3>
               {source === "OFFICIAL_API"
                 ? "Recorde informado pela API oficial"
-                : "Recorde observado pelo sistema"}
+                : source === "WEEKLY_CLOSING" ? "Recorde dos fechamentos semanais" : "Recorde observado pelo sistema"}
             </h3>
             <p>
               {source === "OFFICIAL_API"
                 ? "A comparação usa o recorde da Ladder informado nos perfis oficiais, na versão validada para este ciclo."
-                : "Usamos o maior número de troféus da Ladder observado pelo Frota Analytics nesta versão do acompanhamento. Esse valor não representa necessariamente o recorde histórico oficial da conta."}
+                : source === "WEEKLY_CLOSING" ? "Usamos os troféus do último elenco coletado até o fechamento semanal e comparamos com o maior fechamento anterior desta versão. Se o recorde era 10.000 e o membro fechou com 10.100, a superação é de 100, mesmo que ele tenha chegado a 10.498 durante a semana." : "Usamos o maior número de troféus da Ladder observado pelo Frota Analytics nesta versão do acompanhamento. Esse valor não representa necessariamente o recorde histórico oficial da conta."}
             </p>
             <p>
               A superação compara recordes. Perder troféus e recuperar o valor
@@ -181,8 +183,8 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
               acompanhamento.
             </p>
             <p>
-              Critérios: pelo menos 1.600 medalhas, 16 decks, ciclo completo no
-              clã, base anterior válida, superação positiva e não ser o líder.
+              Para concorrer, é preciso obter pelo menos 1.600 medalhas, usar exatamente 16 decks, cumprir um ciclo completo no
+              clã e superar o recorde com uma base anterior válida. O líder fica fora da disputa.
               Desempate por medalhas de guerra e depois por tag.
             </p>
             <p>
@@ -193,15 +195,17 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
               {result?.notice ||
                 "A primeira coleta estabelece a base de comparação. Ainda não há vencedor."}
             </p>
+            {data?.recordSource === "WEEKLY_CLOSING" && (
+              <p>A disputa fecha na virada de domingo para segunda, à meia-noite de São Paulo.</p>
+            )}
             {cycle && (
               <p>
-                Encerramento: {saoPaulo(cycle.closesAt)}. Coletas aceitas até{" "}
-                {saoPaulo(cycle.deadline)} (São Paulo).
+                Encerramento em {saoPaulo(cycle.closesAt)} (São Paulo).
               </p>
             )}
             <p>
               {data?.enabled
-                ? `Coleta semanal: segunda-feira, 06h, horário de São Paulo. Próxima janela: ${saoPaulo(data!.nextCollectionAt)}.`
+                ? `Apuração na segunda às 06h de São Paulo. Próxima apuração em ${saoPaulo(data!.nextCollectionAt)}.`
                 : "Coleta automática desativada."}
             </p>
             {!result && !data?.official && (
@@ -227,7 +231,43 @@ export function LegendaryHighlight() {
   );
 }
 
+type RosterReceipt = {
+  week: string;
+  windowOpen: boolean;
+  capturedAt: string | null;
+  members: number;
+  valid: boolean;
+};
+
+function ClosingRoster() {
+  const path = "/legendary-awards/roster";
+  const client = useQueryClient();
+  const status = useApi<RosterReceipt>(path, 60000);
+  const capture = useMutation({
+    mutationFn: () => api<RosterReceipt>(path, {}),
+    onSuccess: receipt => client.setQueryData([path], receipt),
+  });
+  const receipt = status.data;
+  return (
+    <section aria-label="Captura semanal do elenco">
+      <h3>Elenco para o fechamento</h3>
+      <p>Domingo, das 22h à meia-noite de São Paulo. Uma coleta automática válida já atende ao fechamento.</p>
+      <button disabled={!receipt?.windowOpen || receipt.valid || capture.isPending}
+        onClick={() => capture.mutate()}>
+        {capture.isPending ? "Capturando elenco…" : "Capturar elenco agora"}
+      </button>
+      <p role="status">
+        {receipt?.capturedAt
+          ? `Captura de ${saoPaulo(receipt.capturedAt)} (São Paulo) · ${receipt.members} membros registrados · ${receipt.valid ? "Válida" : "Inválida"} para o fechamento de ${date(receipt.week)}.`
+          : receipt && `Aguardando captura para o fechamento de ${date(receipt.week)}.`}
+      </p>
+      {(capture.error || status.error) && <p role="alert">{(capture.error || status.error)?.message}</p>}
+    </section>
+  );
+}
+
 export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
+  const admin = useAdmin();
   const [week, setWeek] = useState("");
   const [page, setPage] = useState(0);
   const q = useApi<LegendaryOverview>(
@@ -237,6 +277,8 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
   const data = q.data;
   const result = data?.result;
   const cycle = result?.cycle;
+  const rosterAt = cycle?.recordSource === "WEEKLY_CLOSING"
+    ? result?.candidates.find(member => member.capturedAt)?.capturedAt : null;
   return (
     <section className="legendary-section" aria-label="Fantasma Lendário">
       <div className="awards awards-four">
@@ -249,6 +291,7 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
       <QueryState query={q}>
         {data && (
           <>
+            {admin && data.recordSource === "WEEKLY_CLOSING" && <ClosingRoster />}
             <div className="toolbar">
               <Badge
                 value={
@@ -299,6 +342,15 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
                 </>
               )}
             </div>
+            {rosterAt && cycle && (
+              <p>Troféus registrados em {saoPaulo(rosterAt)} (São Paulo).
+                {Date.parse(cycle.closesAt) - Date.parse(rosterAt) > 60 * 60 * 1000 &&
+                  " Coleta atrasada em relação ao corte (mais de uma hora)."}
+              </p>
+            )}
+            {cycle?.recordSource === "WEEKLY_CLOSING" && cycle.status === "MISSED" && (
+              <p>Sem coleta válida de troféus nas duas horas anteriores ao corte.</p>
+            )}
             <h3>Candidatos do ciclo</h3>
             {!result?.candidates.length ? (
               <Empty>

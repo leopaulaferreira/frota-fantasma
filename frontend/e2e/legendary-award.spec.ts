@@ -101,3 +101,42 @@ test("erro na consulta permite tentar novamente", async ({ page }) => {
   await page.locator(".awards-four").getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.locator(".legendary-card")).toContainText("Aguardando dados para comparação");
 });
+
+for (const [minutes, delayed] of [[60, false], [61, true]] as const) {
+  test(`exibe a coleta real feita ${minutes} minutos antes da virada`, async ({ page }) => {
+    const data = result();
+    const cycle = data.result!.cycle;
+    cycle.recordSource = "WEEKLY_CLOSING";
+    cycle.closesAt = "2026-12-07T03:00:00Z";
+    const captured = new Date(Date.parse(cycle.closesAt) - minutes * 60_000);
+    for (const member of data.result!.candidates) member.capturedAt = captured.toISOString();
+    await page.route("**/api/legendary-awards?*", route => route.fulfill({ json: data }));
+    await page.goto("/premiacoes");
+    const label = page.getByText(/Troféus registrados em/);
+    await expect(label).toContainText(minutes === 60 ? "23:00" : "22:59");
+    if (delayed) await expect(label).toContainText("Coleta atrasada");
+    else await expect(label).not.toContainText("Coleta atrasada");
+  });
+}
+
+test("administrador registra o elenco uma vez e vê o horário e a validade", async ({ page }) => {
+  const receipt = { week: "2026-12-07", windowOpen: true, members: 0, capturedAt: null, valid: false };
+  let writes = 0;
+  await page.route("**/api/auth/me", route => route.fulfill({json: {username: "admin", roles: ["ADMIN"]}}));
+  await page.route("**/api/auth/csrf", route => route.fulfill({json: {headerName:"X-CSRF-TOKEN", token:"test"}}));
+  await page.route("**/api/legendary-awards?*", route => route.fulfill({json:{...baseline, recordSource:"WEEKLY_CLOSING"}}));
+  await page.route("**/api/legendary-awards/roster", route => {
+    if (route.request().method() === "POST") writes++;
+    return route.fulfill({json:writes ? {...receipt, capturedAt:"2026-12-07T02:40:00Z",members:42,valid:true} : receipt});
+  });
+  await page.goto("/premiacoes");
+  const button = page.getByRole("button", {name:"Capturar elenco agora"});
+  await button.click();
+  const panel = page.getByRole("region", {name:"Captura semanal do elenco"});
+  await expect(panel).toContainText("23:40");
+  await expect(panel).toContainText("42 membros registrados · Válida");
+  await expect(button).toBeDisabled();
+  await page.reload();
+  await expect(button).toBeDisabled();
+  expect(writes).toBe(1);
+});
