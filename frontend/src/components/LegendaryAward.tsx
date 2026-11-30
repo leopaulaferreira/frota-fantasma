@@ -67,6 +67,30 @@ const statuses: Record<string, string> = {
   MISSED: "Coleta não realizada",
 };
 
+function cycleMessage(result: LegendaryOverview["result"] | undefined) {
+  if (!result) return "Aguardando dados para comparação";
+  switch (result.cycle.status) {
+    case "AWAITING_WAR": return "Troféus do fechamento registrados. Aguardando confirmação de medalhas e decks.";
+    case "COLLECTING": return "Apuração em andamento. Aguardando as capturas do ciclo.";
+    case "MISSED": return "Semana sem captura válida. Sem vencedor neste ciclo.";
+    case "INCOMPLETE": return "Dados insuficientes para confirmar o resultado. Sem vencedor neste ciclo.";
+    default: return result.candidates.length && result.candidates.every(c => c.previousRecord === null)
+      ? "Base registrada para a próxima disputa." : "Sem vencedor neste ciclo.";
+  }
+}
+
+function WinnerSummary({winner, result}: {winner: LegendaryCandidate; result: NonNullable<LegendaryOverview["result"]>}) {
+  const [copied,setCopied] = useState("");
+  const tied = result.candidates.filter(c => c.eligible && c.tag !== winner.tag && c.improvement === winner.improvement);
+  let decision = "";
+  if (tied.some(c => c.warMedals === winner.warMedals)) decision = "Com superação e medalhas iguais, a ordem das tags decidiu.";
+  else if (tied.length) decision = "O desempate foi pelas medalhas de guerra.";
+  const text = `Fantasma Lendário · ${result.cycle.official ? "Oficial" : "Experimental"} · ${date(result.cycle.week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
+  return <div className="legendary-verdict"><p>{text} {decision}</p>
+    <button onClick={async()=>{try {await navigator.clipboard.writeText([text,decision].filter(Boolean).join(" "));setCopied("Resumo copiado.");} catch {setCopied("Selecione o resumo acima para copiar.");}}}>Copiar resumo</button>
+    <small role="status">{copied}</small></div>;
+}
+
 export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -84,7 +108,7 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
       </div>
       <div className="award-content">
         <small className="eyebrow">
-          {cycle?.official ? "RESULTADO OFICIAL" : "RESULTADO EXPERIMENTAL"}
+          {(cycle?.official ?? data?.official) ? "RESULTADO OFICIAL" : "RESULTADO EXPERIMENTAL"}
         </small>
         <div className="award-title-row">
           <h3>Fantasma Lendário</h3>
@@ -138,13 +162,11 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
                 <dd>{value(winner.decksUsed)} / 16</dd>
               </div>
             </dl>
-            <Badge value="Elegível" />
+            <WinnerSummary key={cycle!.week} winner={winner} result={result!} />
           </>
         ) : (
           <p className="muted">
-            {cycle?.finalizedAt
-              ? "Sem vencedor neste ciclo"
-              : "Aguardando dados para comparação"}
+            {cycleMessage(result)}
           </p>
         )}
       </div>
@@ -261,6 +283,7 @@ function ClosingRoster() {
           ? `Captura de ${saoPaulo(receipt.capturedAt)} (São Paulo) · ${receipt.members} membros registrados · ${receipt.valid ? "Válida" : "Inválida"} para o fechamento de ${date(receipt.week)}.`
           : receipt && `Aguardando captura para o fechamento de ${date(receipt.week)}.`}
       </p>
+      {receipt?.valid && receipt.windowOpen && <p>Você já pode desligar o computador. A apuração retoma quando o backend iniciar após as 06h de segunda.</p>}
       {(capture.error || status.error) && <p role="alert">{(capture.error || status.error)?.message}</p>}
     </section>
   );
@@ -287,7 +310,7 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
           <LegendaryCard data={data} />
         </QueryState>
       </div>
-      <h2>Histórico da Ladder</h2>
+      <h2>Apuração do Fantasma Lendário</h2>
       <QueryState query={q}>
         {data && (
           <>

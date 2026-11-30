@@ -79,7 +79,7 @@ test("mostra superação separada da evolução e consulta semanas anteriores", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator(".legendary-section").screenshot({ path: "test-results/legendary-award.png" });
   await page.getByLabel("Encerramento do ciclo").selectOption("2026-11-30");
-  await expect(page.locator(".legendary-card")).toContainText("Sem vencedor neste ciclo");
+  await expect(page.locator(".legendary-card")).toContainText("Base registrada para a próxima disputa");
 });
 test("coleta parcial mostra candidatos sem anunciar vencedor", async ({ page }) => {
   const data = result(); data.result!.cycle.status = "INCOMPLETE"; data.result!.cycle.winnerTag = null;
