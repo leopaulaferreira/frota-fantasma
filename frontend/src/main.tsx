@@ -1,3 +1,5 @@
+import { art, artInteraction } from "./components/royale";
+import { LadderHistory } from "./pages/LadderHistory";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import {
@@ -15,6 +17,7 @@ import {
   useMutation,
 } from "@tanstack/react-query";
 import {
+  ChartNoAxesCombined,
   LayoutDashboard,
   Users,
   Swords,
@@ -45,24 +48,40 @@ import "./leadership.css";
 import "./fleet.css";
 import "./product.css";
 const client = new QueryClient();
-const nav = [
-  ["/", "Visão geral", LayoutDashboard],
-  ["/membros", "Membros", Users],
-  ["/doacoes", "Doações", Gift],
-  ["/guerras", "Guerras", Swords],
-  ["/recomendacoes", "Recomendações", ClipboardList],
-  ["/expulsoes", "Revisão semanal", ClipboardCheck],
-  ["/comparativo", "Comparativo", GitCompareArrows],
-  ["/comparar", "Comparar jogadores", Users],
-  ["/premiacoes", "Premiações", Trophy],
-  ["/regras", "Regras", Settings],
-  ["/operacoes", "Coletas", Activity],
-] as const;
+type NavEntry = readonly [string, string, typeof Activity];
+const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
+  {
+    label: "Clã",
+    items: [
+      ["/", "Visão geral", LayoutDashboard],
+      ["/membros", "Membros", Users],
+      ["/doacoes", "Doações", Gift],
+      ["/guerras", "Guerras", Swords],
+      ["/recomendacoes", "Recomendações", ClipboardList],
+      ["/expulsoes", "Revisão semanal", ClipboardCheck],
+    ],
+  },
+  {
+    label: "Análises",
+    items: [
+      ["/comparativo", "Comparativo", GitCompareArrows],
+      ["/comparar", "Comparar jogadores", Users],
+      ["/premiacoes", "Premiações", Trophy],
+      ["/ladder", "Evolução da Ladder", ChartNoAxesCombined],
+    ],
+  },
+  {
+    label: "Administração",
+    items: [
+      ["/regras", "Regras", Settings],
+      ["/operacoes", "Coletas", Activity],
+    ],
+  },
+];
+const nav = navGroups.flatMap(group => group.items);
 function App() {
   const { pathname } = useLocation();
-  const section = pathname === "/doacoes"
-    ? "Doações"
-    : nav.find(([path]) => path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/"))?.[1] ?? "Painel do clã";
+  const section = nav.find(([path]) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))?.[1] ?? "Painel do clã";
   const account = useAccount();
   const admin = useAdmin();
   const logout = useMutation({
@@ -100,11 +119,7 @@ function App() {
         </div>
 
         <nav aria-label="Navegação principal">
-          {[
-            { label: "Clã", items: nav.slice(0, 6) },
-            { label: "Análises", items: nav.slice(6, 9) },
-            { label: "Administração", items: nav.slice(9) },
-          ].map((group) => (
+          {navGroups.map((group) => (
             <div className="nav-group" key={group.label}>
               <span className="nav-caption">{group.label}</span>
               {group.items
@@ -118,10 +133,10 @@ function App() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-bottom">
+        <div className={pathname === "/ladder" ? "sidebar-bottom ladder-companion" : "sidebar-bottom"} {...(pathname === "/ladder" ? artInteraction : {})}>
           <img
             className="sidebar-ghost"
-            src="/assets/royale/royal-ghost.png"
+            src={art(pathname === "/ladder" ? "golden-knight" : "royal-ghost")}
             alt=""
           />
           <span className="live-dot" /> Histórico do clã
@@ -187,6 +202,7 @@ function App() {
             <Route path="/recomendacoes" element={<Recommendations />} />
             <Route path="/recomendacoes/:id" element={<Recommendations />} />
             <Route path="/premiacoes" element={<Awards />} />
+            <Route path="/ladder" element={<LadderHistory />} />
             <Route path="/expulsoes" element={<WeeklyReview />} />
             <Route path="/operacoes" element={<Operations />} />
             <Route path="/regras" element={<Rules />} />

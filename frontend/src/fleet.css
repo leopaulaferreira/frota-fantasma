@@ -1272,3 +1272,10 @@ details.panel > summary { line-height: 1.5; padding-block: 4px; }
 .awards-four .legendary-metrics div { display: block; padding: 5px 0; }
 .awards-four .legendary-metrics dt { font-size: 11px; line-height: 1.4; }
 .awards-four .legendary-metrics dd { margin-top: 4px; font-size: 15px; }
+
+.ladder-totals { display: grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap: 12px; margin: 18px 0; }
+.ladder-totals article { display: grid; gap: 6px; margin: 0; }
+.ladder-totals strong { font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+.ladder-totals small { color: var(--muted); }
+.ladder-chart { width: 100%; max-height: 320px; }
+.ladder-chart text { fill: currentColor; font-size: 13px; }

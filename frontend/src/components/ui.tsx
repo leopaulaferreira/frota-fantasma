@@ -33,6 +33,7 @@ export function Heading({
     comparar: "golden-knight",
     comparativo: "royal-ghost",
     doacoes: "mighty-miner",
+    ladder: "legendary-arena",
     expulsoes: "skeleton-king",
     regras: "archer-queen",
     operacoes: "mighty-miner",

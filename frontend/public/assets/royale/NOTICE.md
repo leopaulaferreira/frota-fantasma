@@ -45,6 +45,10 @@ cartas ou desempenho dos membros.
 - `diamond-star-04.png`: [badges/Diamond_Star_04.png](https://raw.githubusercontent.com/RoyaleAPI/cr-api-assets/master/badges/Diamond_Star_04.png). Copiada sem alterações, usada no Guardião da Frota.
 - `star-shine-03.png`: [badges/Star_Shine_03.png](https://raw.githubusercontent.com/RoyaleAPI/cr-api-assets/master/badges/Star_Shine_03.png). Copiada sem alterações, usada no Alma Imortal.
 
+## Evolução da Ladder
+
+A Arena Lendária e o detalhe da taça dourada usam o mesmo PNG original, servido localmente. O card enquadra a taça com CSS. [arenas/legendary.png](https://github.com/RoyaleAPI/cr-api-assets/blob/b4530a1043b213ee2baf9c50a3d0d7fae22c2313/arenas/legendary.png)
+
 ## Direitos e condições
 
 
