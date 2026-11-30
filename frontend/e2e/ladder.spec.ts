@@ -26,6 +26,11 @@ for (const empty of [false, true]) test(`Ladder: histórico ${empty ? "ausente" 
     await page.mouse.move(0,0);
     await expect.poll(() => companion.evaluate(el => el.style.getPropertyValue("--art-x"))).toBe("");
   }
+  const monitoring=page.locator(".ladder-monitor");
+  await expect(monitoring).not.toHaveAttribute("open","");
+  await monitoring.locator("summary").click();
+  await expect(monitoring).toContainText("Coleta habilitada");
+  await monitoring.locator("summary").click();
   if (empty) {
     await expect(page.getByText(/Sem leituras de troféus deste membro/)).toBeVisible();
     await expect(page.locator("svg[role=img]")).toHaveCount(0);

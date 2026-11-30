@@ -483,7 +483,7 @@ export function LadderHistory() {
   if (period === "custom" && from) params.set("from", from);
   if (period === "custom" && to) params.set("to", to);
   const q = useApi<History>("/ladder/timeline?" + params, 60000);
-  const monitoring = useApi<Monitoring>("/ladder/monitoring");
+  const [showRuns, setShowRuns] = useState(false);
   return (
     <div className="ladder-page">
       <div className="ladder-arena-stage" {...artInteraction}>
@@ -549,54 +549,64 @@ export function LadderHistory() {
       <QueryState query={q}>
         {q.data && <TrophyHistory key={params.toString()} data={q.data} />}
       </QueryState>
-      <section className="panel">
-        <h2 className="ladder-section-title">
-          <Activity aria-hidden="true" />
+      <details
+        className="panel ladder-monitor"
+        onToggle={(e) => setShowRuns(e.currentTarget.open)}
+      >
+        <summary>
+          <Activity aria-hidden="true" size={17} />
           Coletas diárias recentes
-        </h2>
-        <QueryState query={monitoring}>
-          {monitoring.data && (
-            <>
-              <p>
-                {monitoring.data.enabled
-                  ? "Coleta habilitada"
-                  : "Coleta desabilitada"}{" "}
-                · Próximo horário diário:{" "}
-                {dateTime(monitoring.data.nextScheduledAt)} · Perfis pendentes
-                hoje: {monitoring.data.missingPlayers.length}
-              </p>
-              {monitoring.data.runs.length ? (
-                <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Dia</th>
-                        <th>Status</th>
-                        <th>Capturados / esperados</th>
-                        <th>Atrasados</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monitoring.data.runs.map((r) => (
-                        <tr key={r.id}>
-                          <td>{date(r.referenceDate)}</td>
-                          <td>{r.status}</td>
-                          <td>
-                            {r.collected} / {r.expected}
-                          </td>
-                          <td>{r.late}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <Empty>Nenhuma coleta diária registrada.</Empty>
-              )}
-            </>
-          )}
-        </QueryState>
-      </section>
+        </summary>
+        {showRuns && <RecentRuns />}
+      </details>
     </div>
+  );
+}
+
+function RecentRuns() {
+  const monitoring = useApi<Monitoring>("/ladder/monitoring");
+  return (
+    <QueryState query={monitoring}>
+      {monitoring.data && (
+        <>
+          <p>
+            {monitoring.data.enabled
+              ? "Coleta habilitada"
+              : "Coleta desabilitada"}{" "}
+            · Próximo horário diário:{" "}
+            {dateTime(monitoring.data.nextScheduledAt)} · Perfis pendentes hoje:{" "}
+            {monitoring.data.missingPlayers.length}
+          </p>
+          {monitoring.data.runs.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Dia</th>
+                    <th>Status</th>
+                    <th>Capturados / esperados</th>
+                    <th>Atrasados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monitoring.data.runs.map((r) => (
+                    <tr key={r.id}>
+                      <td>{date(r.referenceDate)}</td>
+                      <td>{r.status}</td>
+                      <td>
+                        {r.collected} / {r.expected}
+                      </td>
+                      <td>{r.late}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>Nenhuma coleta diária registrada.</Empty>
+          )}
+        </>
+      )}
+    </QueryState>
   );
 }

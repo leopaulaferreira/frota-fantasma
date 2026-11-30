@@ -273,3 +273,9 @@ main .ladder-page .page-masthead { margin-bottom: 0; position: relative; isolati
 .ladder-cursor { stroke: #f2d296; fill: #152a31; pointer-events: none; }
 .ladder-tooltip { pointer-events: none; position: absolute; display: grid; gap: 3px; min-width: 148px; padding: 9px 12px; border-radius: 7px; background: #10222cf5; border: 1px solid #729588; box-shadow: 0 6px 18px #0005; color: var(--text-secondary); font-size: 12px; }
 .ladder-tooltip strong { font-size: 16px; color: #b1f2de; }
+main details.ladder-monitor { padding: 0 16px; }
+main details.ladder-monitor > summary { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 0; color: var(--text-secondary); font-weight: 600; list-style: none; }
+.ladder-monitor summary::-webkit-details-marker { display: none; }
+.ladder-monitor summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-left: auto; }
+.ladder-monitor[open] summary::after { transform: rotate(225deg); }
+main details.ladder-monitor[open] { padding-bottom: 16px; }
