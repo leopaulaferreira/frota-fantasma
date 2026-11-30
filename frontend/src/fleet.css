@@ -1280,20 +1280,20 @@ details.panel > summary { line-height: 1.5; padding-block: 4px; }
 .ladder-chart { width: 100%; max-height: 320px; }
 .ladder-chart text { fill: currentColor; font-size: 13px; }
 
-.legendary-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 1.25rem;
-  border: 1px solid #aa874a;
-  border-radius: 12px;
-  background: linear-gradient(115deg, #28333a, #182732);
-  color: #ffe6ac;
+.legendary-card { position: relative; }
+.legendary-consult {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #17272ee6;
+  color: #e3d3a8;
+  font-size: 12px;
+  line-height: 16px;
 }
-.legendary-entry small { display: block; margin-top: .35rem; color: #dce3e8; }
-.legendary-entry:hover, .legendary-entry:focus-visible { border-color: #ffe6ac; }
+.legendary-consult:hover, .legendary-consult:focus-visible { color: #fff; text-decoration: underline; }
 .legendary-focus .legendary-card { display: grid; grid-template-columns: minmax(140px, 24%) 1fr; }
 .legendary-focus .award-stage { height: 100%; min-height: 160px; }
 .legendary-focus .legendary-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .75rem; }

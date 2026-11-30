@@ -129,7 +129,7 @@ function WinnerSummary({
   );
 }
 
-export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
+export function LegendaryCard({ data, showConsult = false }: { data?: LegendaryOverview; showConsult?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const result = data?.result;
@@ -141,6 +141,11 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
       className="royale-award award-03 legendary-card"
       {...artInteraction}
     >
+      {showConsult && (
+        <Link className="legendary-consult" to="/premiacoes/fantasma-lendario" aria-label="Consultar apuração do Fantasma Lendário">
+          Consultar
+        </Link>
+      )}
       <div className="award-stage" aria-hidden="true">
         <div className="art-light" />
         <span className="award-number">04</span>
@@ -495,7 +500,7 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
       <div className={highlights ? "awards awards-four" : "legendary-focus"}>
         {highlights}
         <QueryState query={q}>
-          <LegendaryCard data={data} />
+          <LegendaryCard data={data} showConsult={Boolean(highlights)} />
         </QueryState>
       </div>
       <h2>Apuração do Fantasma Lendário</h2>

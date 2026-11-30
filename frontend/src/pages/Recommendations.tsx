@@ -303,10 +303,6 @@ export function Awards() {
   return (
     <>
       <Heading eyebrow="RECONHECIMENTO" title="Premiações" />
-      <Link className="legendary-entry" to="/premiacoes/fantasma-lendario">
-        <span><strong>Fantasma Lendário</strong><small>Fechamento de troféus e classificação da semana</small></span>
-        <b>Abrir apuração →</b>
-      </Link>
       <h2>Projeção da semana</h2>
       <LegendaryAward highlights={<QueryState query={q}>
           {q.data?.highlights.map((h) => (
