@@ -174,3 +174,15 @@ test("abre a gestão pelo cartão mesmo sem projeção tradicional ou ciclo", as
   await expect(page.getByRole("heading", { name: "Classificação da semana" })).toBeVisible();
   await expect(page.getByText(/Próxima apuração prevista/)).toBeVisible();
 });
+
+test("consulta o indicador de cada título tradicional pelo cartão", async ({ page }) => {
+  await page.goto("/premiacoes");
+  const cards = page.locator(".awards-four > .royale-award:not(.legendary-card)");
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) {
+    await card.getByRole("button", { name: /Consultar dados de/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Como foi calculado")).toBeVisible();
+    await dialog.getByRole("button", { name: "Fechar explicação" }).click();
+  }
+});

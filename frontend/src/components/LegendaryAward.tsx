@@ -142,7 +142,7 @@ export function LegendaryCard({ data, showConsult = false }: { data?: LegendaryO
       {...artInteraction}
     >
       {showConsult && (
-        <Link className="legendary-consult" to="/premiacoes/fantasma-lendario" aria-label="Consultar apuração do Fantasma Lendário">
+        <Link className="award-consult" to="/premiacoes/fantasma-lendario" aria-label="Consultar apuração do Fantasma Lendário">
           Consultar
         </Link>
       )}

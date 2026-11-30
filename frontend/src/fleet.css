@@ -1280,9 +1280,14 @@ details.panel > summary { line-height: 1.5; padding-block: 4px; }
 .ladder-chart { width: 100%; max-height: 320px; }
 .ladder-chart text { fill: currentColor; font-size: 13px; }
 
-.legendary-card { position: relative; }
-.legendary-card:has(.legendary-consult) .award-content { padding-bottom: 44px; }
-.legendary-consult {
+.royale-award { position: relative; }
+.royale-award:has(.award-consult) .award-content { padding-bottom: 44px; }
+.royale-award .award-consult {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-family: inherit;
+  cursor: pointer;
   position: absolute;
   bottom: 8px;
   right: 14px;
@@ -1293,7 +1298,7 @@ details.panel > summary { line-height: 1.5; padding-block: 4px; }
   line-height: 16px;
   text-decoration: none;
 }
-.legendary-consult:hover, .legendary-consult:focus-visible { color: #fff; text-decoration: underline; }
+.royale-award .award-consult:hover, .royale-award .award-consult:focus-visible { color: #fff; text-decoration: underline; }
 .legendary-focus .legendary-card { display: grid; grid-template-columns: minmax(140px, 24%) 1fr; }
 .legendary-focus .award-stage { height: 100%; min-height: 160px; }
 .legendary-focus .legendary-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .75rem; }

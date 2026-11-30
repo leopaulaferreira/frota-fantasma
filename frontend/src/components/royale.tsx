@@ -144,7 +144,7 @@ export function AwardCard({
           <p className="muted">Aguardando candidato elegível</p>
         )}
         {weeklyDonationPeak && <p className="muted">Doações · semana encerrada de {date(h.result.period.from)}</p>}
-        <MetricView compact name={weeklyDonationPeak ? "Maior contador semanal coletado" : visual.label} metric={h.result} />
+        <MetricView compact consultLabel={`Consultar dados de ${title(h.title)}`} name={weeklyDonationPeak ? "Maior contador semanal coletado" : visual.label} metric={h.result} />
         {h.title === "CAPITAO_DA_GUERRA" && winner?.wars[0] && (
           <MetricView
             compact
