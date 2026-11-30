@@ -37,6 +37,7 @@ import { Members, PlayerProfile } from "./pages/Players";
 import { WarComparison } from "./pages/WarComparison";
 import { Wars } from "./pages/Wars";
 import { Compare } from "./pages/Compare";
+import { LegendaryManagement } from "./components/LegendaryAward";
 import { Recommendations, Awards } from "./pages/Recommendations";
 import { Rules } from "./pages/Rules";
 import { AuthGate, useAccount, useAdmin } from "./lib/auth";
@@ -202,6 +203,7 @@ function App() {
             <Route path="/recomendacoes" element={<Recommendations />} />
             <Route path="/recomendacoes/:id" element={<Recommendations />} />
             <Route path="/premiacoes" element={<Awards />} />
+            <Route path="/premiacoes/fantasma-lendario" element={<LegendaryManagement />} />
             <Route path="/ladder" element={<LadderHistory />} />
             <Route path="/expulsoes" element={<WeeklyReview />} />
             <Route path="/operacoes" element={<Operations />} />

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../lib/auth";
 import { api, date, format, useApi } from "../lib/api";
-import { Badge, Empty, QueryState } from "./ui";
+import { Badge, Heading, QueryState } from "./ui";
 import { art, artInteraction } from "./royale";
 
 export type LegendaryCandidate = {
@@ -173,6 +173,7 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
               : "Recorde observado da Ladder"}
           {cycle ? " · " + date(cycle.week) : ""}
         </small>
+        {!cycle && data?.enabled && <p>Próxima apuração · {saoPaulo(data.nextCollectionAt)} (São Paulo)</p>}
         {winner ? (
           <>
             <Link
@@ -195,7 +196,7 @@ export function LegendaryCard({ data }: { data?: LegendaryOverview }) {
                 <dd>{delta(winner.improvement)}</dd>
               </div>
               <div>
-                <dt>Troféus atuais da Ladder</dt>
+                <dt>Troféus no fechamento</dt>
                 <dd>{value(winner.trophies)}</dd>
               </div>
               <div>
@@ -336,7 +337,9 @@ function ClosingRoster() {
         {receipt?.capturedAt
           ? `Captura de ${saoPaulo(receipt.capturedAt)} (São Paulo) · ${receipt.members} membros registrados · ${receipt.valid ? "Válida" : "Inválida"} para o fechamento de ${date(receipt.week)}.`
           : receipt &&
-            `Aguardando captura para o fechamento de ${date(receipt.week)}.`}
+            (Date.now() >= Date.parse(receipt.week + "T00:00:00-03:00")
+              ? `Janela encerrada sem captura para o fechamento de ${date(receipt.week)}.`
+              : `Aguardando captura para o fechamento de ${date(receipt.week)}.`)}
       </p>
       {receipt?.valid && receipt.windowOpen && (
         <p>
@@ -472,7 +475,7 @@ function Classification({
   );
 }
 
-export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
+export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
   const admin = useAdmin();
   const [week, setWeek] = useState("");
   const [page, setPage] = useState(0);
@@ -489,7 +492,7 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
       : null;
   return (
     <section className="legendary-section" aria-label="Fantasma Lendário">
-      <div className="awards awards-four">
+      <div className={highlights ? "awards awards-four" : "legendary-focus"}>
         {highlights}
         <QueryState query={q}>
           <LegendaryCard data={data} />
@@ -567,10 +570,26 @@ export function LegendaryAward({ highlights }: { highlights: ReactNode }) {
                   corte.
                 </p>
               )}
-            {result && <Classification result={result} />}
+            {result ? <Classification result={result} /> : (
+              <section className="panel legendary-classification">
+                <h3>Classificação da semana</h3>
+                <p>A primeira apuração registra a base de troféus de cada membro. A classificação começa quando houver dois fechamentos semanais consecutivos válidos e a guerra estiver confirmada.</p>
+                {data.enabled && <p>Próxima apuração prevista para {saoPaulo(data.nextCollectionAt)} (São Paulo).</p>}
+              </section>
+            )}
           </>
         )}
       </QueryState>
     </section>
+  );
+}
+
+export function LegendaryManagement() {
+  return (
+    <>
+      <Link to="/premiacoes">← Premiações</Link>
+      <Heading eyebrow="PREMIAÇÕES" title="Fantasma Lendário" />
+      <LegendaryAward />
+    </>
   );
 }

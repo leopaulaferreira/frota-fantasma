@@ -465,7 +465,7 @@ function TrophyHistory({ data }: { data: History }) {
             Ainda não há fechamento semanal para este membro no período.
           </Empty>
         )}
-        <Link to="/premiacoes">Consultar premiação →</Link>
+        <Link to="/premiacoes/fantasma-lendario">Consultar premiação →</Link>
       </section>
     </>
   );

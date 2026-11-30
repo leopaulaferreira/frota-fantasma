@@ -165,3 +165,12 @@ test("explica o desempate e abre a semana e o membro da disputa", async ({page})
   await expect(page.getByLabel("Até",{exact:true})).toHaveValue("2026-12-06");
   await expect(page.getByText(/O losango dourado marca/)).toBeVisible();
 });
+
+test("abre a gestão pelo destaque mesmo sem projeção tradicional ou ciclo", async ({ page }) => {
+  await page.route("**/api/analytics", route => route.fulfill({ status: 503 }));
+  await page.goto("/premiacoes");
+  await page.getByRole("link", { name: /Abrir apuração/ }).click();
+  await expect(page).toHaveURL(/\/premiacoes\/fantasma-lendario$/);
+  await expect(page.getByRole("heading", { name: "Classificação da semana" })).toBeVisible();
+  await expect(page.getByText(/Próxima apuração prevista/)).toBeVisible();
+});
