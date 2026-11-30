@@ -1281,17 +1281,17 @@ details.panel > summary { line-height: 1.5; padding-block: 4px; }
 .ladder-chart text { fill: currentColor; font-size: 13px; }
 
 .legendary-card { position: relative; }
+.legendary-card:has(.legendary-consult) .award-content { padding-bottom: 44px; }
 .legendary-consult {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  bottom: 8px;
+  right: 14px;
   z-index: 3;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: #17272ee6;
-  color: #e3d3a8;
+  padding: 4px;
+  color: #b6c6cc;
   font-size: 12px;
   line-height: 16px;
+  text-decoration: none;
 }
 .legendary-consult:hover, .legendary-consult:focus-visible { color: #fff; text-decoration: underline; }
 .legendary-focus .legendary-card { display: grid; grid-template-columns: minmax(140px, 24%) 1fr; }
