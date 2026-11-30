@@ -37,9 +37,8 @@ public class LegendaryService {
         var weeks=repository.weeks(api.clanTag(),page);
         LocalDate selected=requestedWeek!=null ? requestedWeek : weeks.isEmpty() ? null : weeks.getFirst();
         Result result=selected==null ? null : result(selected);
-        Instant close=close(AutomaticAwardsService.closingWeek(clock.instant()));
-        boolean finalized=repository.cycle(api.clanTag(),AutomaticAwardsService.closingWeek(clock.instant())).map(c->c.finalizedAt()!=null).orElse(false);
-        Instant next=!finalized && clock.instant().isBefore(close.plus(properties.captureWindow())) ? close : close.plus(Duration.ofDays(7));
+        LocalDate latestAssessment = AutomaticAwardsService.closingWeek(clock.instant());
+        Instant next = Cycle.assessmentAt(latestAssessment.plusWeeks(1));
         return new Overview(properties.enabled() && collection.enabled(),properties.official(),properties.recordSource(),properties.recordEra(),
                 next,weeks,page,repository.count(api.clanTag()),result);
     }
@@ -56,13 +55,22 @@ public class LegendaryService {
         try(Connection connection=database.getConnection()) {
             if(!lock(connection,true)) return;
             try {
-                LocalDate week=AutomaticAwardsService.closingWeek(clock.instant());
-                Instant close=close(week);
-                if(!close.isBefore(properties.eraStart()) && repository.cycle(api.clanTag(),week).isEmpty()) {
-                    Instant now=clock.instant();
-                    var c=new Cycle(week,close,close.plus(properties.captureWindow()),now,null,"COLLECTING",
-                            properties.recordSource(),properties.recordEra(),properties.eraStart(),properties.trophyLimit(),properties.official(),null,null);
-                    transaction.executeWithoutResult(tx->repository.create(api.clanTag(),c));
+                LocalDate due = AutomaticAwardsService.closingWeek(clock.instant());
+                boolean weekly = properties.recordSource() == LegendaryProperties.Source.WEEKLY_CLOSING;
+                LocalDate first = due;
+                if (weekly) {
+                    LocalDate last = repository.latestWeek(api.clanTag());
+                    first = last == null ? properties.eraStart().atZone(AutomaticAwardsService.ZONE).toLocalDate()
+                            .with(java.time.temporal.TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY)) : last.plusWeeks(1);
+                }
+                for (LocalDate week = first; !week.isAfter(due); week = week.plusWeeks(1)) {
+                    Instant assessment = Cycle.assessmentAt(week);
+                    Instant close = weekly ? week.atStartOfDay(AutomaticAwardsService.ZONE).toInstant() : assessment;
+                    if (close.isBefore(properties.eraStart()) || repository.cycle(api.clanTag(),week).isPresent()) continue;
+                    var cycle = new Cycle(week,close,weekly ? assessment : assessment.plus(properties.captureWindow()),
+                            clock.instant(),null,"COLLECTING",properties.recordSource(),properties.recordEra(),
+                            properties.eraStart(),properties.trophyLimit(),properties.official(),null,null);
+                    transaction.executeWithoutResult(tx -> repository.create(api.clanTag(),cycle));
                 }
                 for(var cycle:repository.pending(api.clanTag())) process(cycle);
             } finally { lock(connection,false); }
@@ -70,9 +78,14 @@ public class LegendaryService {
     }
     public boolean needsWar() {
         return properties.enabled() && repository.pending(api.clanTag()).stream()
-                .anyMatch(c->clock.instant().isBefore(c.closesAt().plus(Duration.ofDays(7))));
+                .anyMatch(c->clock.instant().isBefore(Cycle.assessmentAt(c.week().plusWeeks(1))));
     }
     private void process(Cycle c) {
+        if (c.recordSource() != LegendaryProperties.Source.WEEKLY_CLOSING) captureProfiles(c);
+        var snapshots=repository.snapshots(api.clanTag(),c.week());
+        finalizeWhenReady(c, snapshots);
+    }
+    private void captureProfiles(Cycle c) {
         for(var s:repository.snapshots(api.clanTag(),c.week())) {
             if(s.capturedAt()!=null || !clock.instant().isBefore(c.deadline())) continue;
             try {
@@ -82,7 +95,8 @@ public class LegendaryService {
                 String invalid=validate(c,s,p);
                 if(invalid!=null) { repository.failed(api.clanTag(),c.week(),s.tag(),invalid); continue; }
                 Integer high=repository.highWater(api.clanTag(),c,s.tag());
-                Integer observed=repository.observedPeak(api.clanTag(),c,s.tag(),at);
+                Integer observed=c.recordSource()==LegendaryProperties.Source.OBSERVED
+                        ? repository.observedPeak(api.clanTag(),c,s.tag(),at) : null;
                 int record=c.recordSource()==LegendaryProperties.Source.OFFICIAL_API ? p.bestTrophies()
                         : Math.max(p.trophies(),Math.max(high==null ? 0 : high,observed==null ? 0 : observed));
                 if(record>c.trophyLimit() || (high!=null && record<high)) {
@@ -95,19 +109,22 @@ public class LegendaryService {
                 if("UPSTREAM_RATE_LIMITED".equals(e.code())) break;
             }
         }
-        var snapshots=repository.snapshots(api.clanTag(),c.week());
+    }
+    private void finalizeWhenReady(Cycle c, List<Snapshot> snapshots) {
         boolean allCaptured=!snapshots.isEmpty() && snapshots.stream().allMatch(s->s.capturedAt()!=null);
         Long war=repository.war(api.clanTag(),c);
         Instant now=clock.instant();
         boolean expired=!now.isBefore(c.deadline());
         if(!allCaptured && !expired) return;
-        if(war==null && !snapshots.isEmpty() && now.isBefore(c.closesAt().plus(Duration.ofDays(7)))) {
+        var candidates=candidates(c,war);
+        var leader=candidates.stream().filter(Candidate::eligible).findFirst().orElse(null);
+        boolean warPending = war == null || candidates.stream()
+                .anyMatch(candidate -> LegendaryCalculator.warCouldChangeWinner(candidate, leader));
+        if (allCaptured && warPending && now.isBefore(Cycle.assessmentAt(c.week().plusWeeks(1)))) {
             repository.awaitingWar(api.clanTag(),c.week()); return;
         }
-        var candidates=candidates(c,war);
-        // Missing evidence can conceal a better candidate: never finalize a partial winner.
-        boolean complete=allCaptured && war!=null;
-        String winner=complete ? candidates.stream().filter(Candidate::eligible).map(Candidate::tag).findFirst().orElse(null) : null;
+        boolean complete=allCaptured && !warPending;
+        String winner=complete && leader!=null ? leader.tag() : null;
         String status=complete ? "COMPLETE" : snapshots.stream().noneMatch(s->s.capturedAt()!=null) ? "MISSED" : "INCOMPLETE";
         String notice=!complete ? "Ciclo sem resultado: coleta incompleta ou guerra oficial indisponível. Dados ausentes não valem zero."
                 : winner==null ? "Sem vencedor: nenhum membro cumpriu todos os critérios com uma superação positiva. A primeira coleta estabelece a base."
@@ -126,12 +143,11 @@ public class LegendaryService {
         return null;
     }
     private List<Candidate> candidates(Cycle c, Long war) {
-        var scores=repository.scores(war);
+        var scores=repository.scores(api.clanTag(), c.week(), war);
         return LegendaryCalculator.rank(repository.snapshots(api.clanTag(),c.week()).stream().map(s->
                 LegendaryCalculator.candidate(s,repository.previous(api.clanTag(),c,s.tag()),repository.highWater(api.clanTag(),c,s.tag()),
                         scores.get(s.tag()),api.clanTag())).toList());
     }
-    private static Instant close(LocalDate week) { return week.atTime(6,0).atZone(AutomaticAwardsService.ZONE).toInstant(); }
     private boolean lock(Connection c, boolean acquire) throws SQLException {
         try(var statement=c.prepareStatement(acquire ? "select pg_try_advisory_lock(hashtextextended(?,0))" : "select pg_advisory_unlock(hashtextextended(?,0))")) {
             statement.setString(1,"frota:legendary:"+api.clanTag());

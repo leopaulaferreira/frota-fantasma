@@ -29,7 +29,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
-@SpringBootTest(properties={"collection.enabled=false","clash-royale.api-token=test-token","awards.legendary.era-start=2026-11-01T00:00:00Z"})
+@SpringBootTest(properties={"collection.enabled=false","awards.legendary.record-source=OBSERVED","clash-royale.api-token=test-token","awards.legendary.era-start=2026-11-01T00:00:00Z"})
 @AutoConfigureMockMvc
 @Testcontainers
 @Import(LegendaryAwardIT.TimeConfig.class)
@@ -219,4 +219,241 @@ class LegendaryAwardIT {
         mvc.perform(get("/api/legendary-awards?week=2026-11-30").with(user("viewer").roles("VIEWER"))).andExpect(status().isOk()).andExpect(jsonPath("$.result.candidates[0].previousRecord").isEmpty());
         mvc.perform(get("/api/legendary-awards?page=-1").with(user("viewer").roles("VIEWER"))).andExpect(status().isBadRequest());
     }
+    @Autowired com.frotafantasma.analytics.ladder.LadderRepository ladderRepository;
+    LegendaryService weeklyService() {
+        var rules=new LegendaryProperties(true,false,LegendaryProperties.Source.WEEKLY_CLOSING,"weekly-v2",settings.eraStart(),14000,Duration.ofHours(2));
+        return new LegendaryService(repository,rules,api,client,clock,database,transactions,collection);
+    }
+    @Autowired com.frotafantasma.analytics.service.CollectionCoordinator collections;
+    LegendaryRosterCapture manualCapture() {
+        var rules=new LegendaryProperties(true,false,LegendaryProperties.Source.WEEKLY_CLOSING,"weekly-v2",settings.eraStart(),14000,Duration.ofHours(2));
+        return new LegendaryRosterCapture(repository,collections,rules,api,clock);
+    }
+    void mockOfficialRoster() {
+        when(client.getClan()).thenReturn(new com.frotafantasma.analytics.dto.clash.ClanApiDto(
+                CLAN,"Clã",null,null,0,0,0,0,2));
+        dailyRoster();
+    }
+    @Test void manualCaptureIsDurableAndRepeatedClicksReuseOneOfficialRoster() {
+        mockOfficialRoster();
+        clock.now=MIDNIGHT.minus(Duration.ofHours(2));
+        var receipt=manualCapture().capture();
+        assertThat(receipt.capturedAt()).isEqualTo(clock.now);
+        assertThat(receipt.members()).isEqualTo(2);
+        assertThat(receipt.valid()).isTrue();
+        assertThat(manualCapture().capture()).isEqualTo(receipt);
+        verify(client,times(1)).getAllMembers(anyInt());
+
+        clock.now=CLOSE.plus(Duration.ofDays(2));
+        var restarted=weeklyService();
+        new LegendaryScheduler(restarted,collections).retry();
+        assertThat(a(restarted.result(WEEK)).capturedAt()).isEqualTo(receipt.capturedAt());
+        assertThat(restarted.result(WEEK).cycle().status()).isEqualTo("COMPLETE");
+        verify(client,never()).getPlayer(anyString());
+    }
+    @Test void automaticRosterSatisfiesManualCaptureAndCrossingMidnightCannotBackdate() {
+        clock.now=MIDNIGHT.minusSeconds(5);
+        mockOfficialRoster();
+        var members=client.getAllMembers(1);
+        doAnswer(invocation -> { clock.now=MIDNIGHT; return members; }).when(client).getAllMembers(anyInt());
+        var late=manualCapture().capture();
+        assertThat(late.valid()).isFalse();
+        assertThat(late.capturedAt()).isEqualTo(MIDNIGHT);
+        assertThat(late.members()).isEqualTo(2);
+        clock.now=CLOSE;
+        weeklyService().collect();
+        assertThat(weeklyService().result(WEEK).cycle().status()).isEqualTo("MISSED");
+
+        clock.now=MIDNIGHT.plus(Duration.ofDays(7)).minusSeconds(300);
+        roster(clock.now.minusSeconds(10),9100);
+        clearInvocations(client);
+        assertThat(manualCapture().capture().valid()).isTrue();
+        verifyNoInteractions(client);
+    }
+    @Test void restartAfterTwoAssessmentsUsesSavedClosingsAndWaitsForOfficialWar() {
+        roster(MIDNIGHT.minusSeconds(600),10000);
+        advanceWeekly(10100);
+        sql.update("delete from war_participant where war_id in(select id from war where section_index=1)");
+        sql.update("delete from war where section_index=1");
+        clock.now=clock.now.plus(Duration.ofDays(2));
+        roster(clock.now,13000);
+        var restarted=weeklyService();
+        restarted.collect();
+        assertThat(a(restarted.result(WEEK)).record()).isEqualTo(10000);
+        var pending=restarted.result(WEEK.plusWeeks(1));
+        assertThat(pending.cycle().status()).isEqualTo("AWAITING_WAR");
+        assertThat(a(pending).improvement()).isEqualTo(100);
+        war(clock.now,1);
+        var secondRestart=weeklyService();
+        secondRestart.collect();
+        assertThat(secondRestart.result(WEEK.plusWeeks(1)).cycle().winnerTag()).isEqualTo("#AAA");
+        assertThat(a(secondRestart.result(WEEK.plusWeeks(1))).trophies()).isEqualTo(10100);
+        verify(client,never()).getPlayer(anyString());
+    }
+    @Test void captureRequiresAdminAndCsrf() throws Exception {
+        mvc.perform(post("/api/legendary-awards/roster").with(user("viewer").roles("VIEWER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/legendary-awards/roster").with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
+    }
+    static final Instant MIDNIGHT = CLOSE.minus(Duration.ofHours(6));
+    void advanceWeekly(int trophies) {
+        advance(trophies);
+        roster(clock.now.minus(Duration.ofHours(6)).minusSeconds(120),trophies);
+    }
+    @Test void weeklyClosingIgnoresLostPeaksAndPreservesHighWaterThroughLosses() {
+        var weekly=weeklyService();roster(MIDNIGHT.minusSeconds(30),10000);weekly.collect();
+        advanceWeekly(9900);roster(clock.now.minus(Duration.ofDays(2)),12000);weekly.collect();
+        var loss=a(weekly.result(WEEK.plusWeeks(1)));
+        assertThat(loss.record()).isEqualTo(10000);assertThat(loss.improvement()).isZero();assertThat(loss.netChange()).isEqualTo(-100);
+        assertThat(loss.eligible()).isFalse();
+        advanceWeekly(10100);weekly.collect();
+        assertThat(a(weekly.result(WEEK.plusWeeks(2))).improvement()).isEqualTo(100);
+        assertThat(a(weekly.result(WEEK.plusWeeks(2))).eligible()).isTrue();
+    }
+    @Test void weeklyClosingUsesLastRosterBeforeBoundaryWithoutCallingProfiles() {
+        var weekly=weeklyService();
+        roster(MIDNIGHT.minusSeconds(30),10000);
+        weekly.collect();
+
+        advanceWeekly(10100);
+        roster(clock.now.minus(Duration.ofDays(5)),10498);
+        roster(clock.now,11000);
+        Instant cutoff = MIDNIGHT.plus(Duration.ofDays(7));
+        roster(cutoff,13000);
+        event("LEAVE",cutoff.plusSeconds(1));
+        profiles(12000,13000);
+        weekly.collect();
+
+        var candidate=a(weekly.result(WEEK.plusWeeks(1)));
+        assertThat(candidate.trophies()).isEqualTo(10100);
+        assertThat(candidate.improvement()).isEqualTo(100);
+        assertThat(candidate.eligible()).isTrue();
+        verify(client,never()).getPlayer(anyString());
+    }
+    @Test void weeklyRuleStartsNewBaseWithoutRewritingOldCycles() {
+        service.collect();var original=service.result(WEEK);advanceWeekly(9500);
+        var weekly=weeklyService();weekly.collect();
+        assertThat(weekly.result(WEEK)).isEqualTo(original);
+        assertThat(weekly.result(WEEK.plusWeeks(1)).cycle().winnerTag()).isNull();
+        assertThat(a(weekly.result(WEEK.plusWeeks(1))).previousRecord()).isNull();
+    }
+    @Test void midnightCutoffAcceptsTwoHourOldRosterAndRequiresSixAmAssessment() {
+        roster(MIDNIGHT.minus(Duration.ofHours(2)),10000);
+        var weekly=weeklyService();
+        clock.now=CLOSE.minusSeconds(1);
+        weekly.collect();
+        assertThat(repository.cycle(CLAN,WEEK)).isEmpty();
+        clock.now=CLOSE;
+        weekly.collect();
+        assertThat(weekly.result(WEEK).cycle().closesAt()).isEqualTo(MIDNIGHT);
+        assertThat(a(weekly.result(WEEK)).capturedAt()).isEqualTo(MIDNIGHT.minus(Duration.ofHours(2)));
+    }
+    @Test void rosterOlderThanTwoHoursCannotSetClosingTrophies() {
+        roster(MIDNIGHT.minus(Duration.ofHours(2)).minusSeconds(1),10000);
+        var weekly=weeklyService();
+        weekly.collect();
+        assertThat(weekly.result(WEEK).cycle().status()).isEqualTo("MISSED");
+        assertThat(weekly.result(WEEK).cycle().winnerTag()).isNull();
+    }
+    @Test void pendingWarScoreRetriesAndKnownDisqualificationDoesNotBlock() {
+        roster(MIDNIGHT.minusSeconds(30),10000);
+        var weekly=weeklyService();
+        weekly.collect();
+        advanceWeekly(10100);
+        sql.update("update war_participant set contribution=null where name='#AAA'");
+        weekly.collect();
+        assertThat(weekly.result(WEEK.plusWeeks(1)).cycle().status()).isEqualTo("AWAITING_WAR");
+        assertThat(weekly.result(WEEK.plusWeeks(1)).cycle().winnerTag()).isNull();
+        sql.update("update war_participant set decks_used=15 where name='#AAA'");
+        weekly.collect();
+        assertThat(weekly.result(WEEK.plusWeeks(1)).cycle().winnerTag()).isEqualTo("#BBB");
+    }
+    @Test void missingWarScoresCannotProduceWinnerAfterDeadline() {
+        roster(MIDNIGHT.minusSeconds(30),10000);
+        var weekly=weeklyService();
+        weekly.collect();
+        advanceWeekly(10100);
+        sql.update("update war_participant set contribution=null where name='#AAA'");
+        weekly.collect();
+        clock.now = CLOSE.plus(Duration.ofDays(14));
+        weekly.collect();
+        var expired=weekly.result(WEEK.plusWeeks(1)).cycle();
+        assertThat(expired.status()).isEqualTo("INCOMPLETE");
+        assertThat(expired.winnerTag()).isNull();
+    }
+    @Test void absenceFromPublishedParticipantListDisqualifies() {
+        roster(MIDNIGHT.minusSeconds(30),10000);
+        var weekly=weeklyService();
+        weekly.collect();
+        advanceWeekly(10100);
+        sql.update("delete from war_participant where name='#AAA'");
+        sql.update("""
+            update war set payload=jsonb_build_object('standings',jsonb_build_array(
+                jsonb_build_object('clan',jsonb_build_object('tag',?::text,'participants',
+                jsonb_build_array(jsonb_build_object('tag','#BBB'))))))
+            """,CLAN);
+        weekly.collect();
+        var result=weekly.result(WEEK.plusWeeks(1));
+        assertThat(result.cycle().winnerTag()).isEqualTo("#BBB");
+        assertThat(a(result).reasons()).contains("Ausente da lista oficial de participantes da guerra");
+    }
+    com.frotafantasma.analytics.ladder.LadderService dailyService() {
+        var enabled=new com.frotafantasma.analytics.config.CollectionProperties(true,collection.membersInterval(),collection.warInterval(),collection.logInterval(),collection.initialDelay(),collection.timezone(),collection.warDays(),collection.maxPages());
+        return new com.frotafantasma.analytics.ladder.LadderService(ladderRepository,
+                new com.frotafantasma.analytics.ladder.LadderProperties(true,Duration.ofMinutes(15),"weekly-v2",14000),enabled,api,client,clock,database,transactions);
+    }
+    void dailyRoster() {
+        sql.execute("truncate ladder_schedule,ladder_run cascade");
+        when(client.getAllMembers(anyInt())).thenReturn(List.of(
+            new com.frotafantasma.analytics.dto.clash.ClanMemberApiDto("#AAA","A","member",1,9000,1,1,0,0),
+            new com.frotafantasma.analytics.dto.clash.ClanMemberApiDto("#BBB","B","member",1,9000,2,2,0,0)));
+    }
+    @Test void dailyRetriesOnlyMissingProfilesAndNeverCreatesWeeklyEvidence() {
+        dailyRoster();var daily=dailyService();
+        when(client.getPlayer("#BBB")).thenThrow(new ClashRoyaleException(HttpStatus.BAD_GATEWAY,"UPSTREAM_UNAVAILABLE","test"));
+        daily.collect();assertThat(ladderRepository.daily(CLAN,WEEK).status()).isEqualTo("PARTIAL");
+        profiles(9200,13000);daily.collect();daily.collect();
+        verify(client,times(1)).getPlayer("#AAA");verify(client,times(2)).getPlayer("#BBB");
+        assertThat(ladderRepository.daily(CLAN,WEEK).status()).isEqualTo("SUCCESS");
+        assertThat(ladderRepository.history(CLAN,WEEK)).hasSize(2).allMatch(p->!p.weeklyClosing());
+        assertThat(repository.count(CLAN)).isZero();
+        assertThatThrownBy(()->sql.update("update ladder_snapshot set trophies=1")).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+    @Test void missedDaysAreGapsAndCurrentProfilesAreNeverBackdated() {
+        dailyRoster();var daily=dailyService();daily.collect();clock.now=clock.now.plus(Duration.ofDays(3));daily.collect();
+        assertThat(ladderRepository.daily(CLAN,WEEK.plusDays(1)).status()).isEqualTo("MISSED");
+        assertThat(ladderRepository.daily(CLAN,WEEK.plusDays(2)).status()).isEqualTo("MISSED");
+        assertThat(ladderRepository.history(CLAN,WEEK.plusDays(3))).hasSize(4);
+        assertThat(ladderRepository.history(CLAN,WEEK.plusDays(3))).noneMatch(p->p.date().equals(WEEK.plusDays(1)));
+    }
+    @Test void timelineIncludesOfficialRosterByTagAndRealTimestampWithoutTriggeringCollection() throws Exception {
+        var at=CLOSE.minusSeconds(100);
+        roster(at,10498);
+        mvc.perform(get("/api/ladder/timeline").param("tag","#AAA").with(user("viewer").roles("VIEWER")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tag").value("#AAA"))
+            .andExpect(jsonPath("$.points.length()").value(2))
+            .andExpect(jsonPath("$.points[0].capturedAt").value(at.toString()))
+            .andExpect(jsonPath("$.points[0].trophies").value(10498))
+            .andExpect(jsonPath("$.points[1].source").value("Elenco"));
+        verifyNoInteractions(client);
+    }
+    @Test void dailyHistoryRequiresAuthenticationAndCollectRequiresAdminCsrf() throws Exception {
+        mvc.perform(get("/api/ladder")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/ladder").with(user("viewer").roles("VIEWER"))).andExpect(status().isOk());
+        mvc.perform(get("/api/ladder?from=2026-12-01&to=2026-11-01").with(user("viewer").roles("VIEWER"))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ladder/collect").with(user("viewer").roles("VIEWER")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/ladder/collect").with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
+    }
+    @Test void migrationV12PreservesExistingV11Cycle() {
+        var old=org.flywaydb.core.Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword()).schemas("upgrade_check").target("11").load();old.migrate();
+        sql.update("""
+            insert into upgrade_check.legendary_cycle(clan_tag,week,closes_at,deadline,created_at,status,record_source,record_era,era_start,trophy_limit,official)
+            values ('#OLD','2026-11-23','2026-11-23T09:00:00Z','2026-11-23T11:00:00Z','2026-11-23T09:00:00Z','COLLECTING','OBSERVED','old-era','2026-11-01T00:00:00Z',14000,false)
+            """);
+        String before=sql.queryForObject("select row_to_json(c)::text from upgrade_check.legendary_cycle c",String.class);
+        var upgrade=org.flywaydb.core.Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword()).schemas("upgrade_check").load();upgrade.migrate();upgrade.validate();
+        assertThat(sql.queryForObject("select row_to_json(c)::text from upgrade_check.legendary_cycle c",String.class)).isEqualTo(before);
+        assertThat(sql.queryForObject("select count(*) from upgrade_check.ladder_snapshot",Integer.class)).isZero();
+    }
+
 }

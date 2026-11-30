@@ -9,7 +9,17 @@ import io.swagger.v3.oas.annotations.Operation;
 @RequestMapping("/api/legendary-awards")
 public class LegendaryController {
     private final LegendaryService service;
-    public LegendaryController(LegendaryService service) { this.service=service; }
+    private final LegendaryRosterCapture roster;
+    public LegendaryController(LegendaryService service, LegendaryRosterCapture roster) {
+        this.service=service;
+        this.roster=roster;
+    }
+    @GetMapping("/roster")
+    public LegendaryRosterCapture.Receipt roster() { return roster.status(); }
+
+    @PostMapping("/roster")
+    public LegendaryRosterCapture.Receipt captureRoster() { return roster.capture(); }
+
     @GetMapping
     @Operation(summary="Fantasma Lendário: resultados e histórico do Caminho de Troféus",description="Sem consulta externa. Cada página lista 52 semanas. Resultados experimentais não integram as demais premiações.")
     public LegendaryDtos.Overview read(@RequestParam(required=false) LocalDate week,

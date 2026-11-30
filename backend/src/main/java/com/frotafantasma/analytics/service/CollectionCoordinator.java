@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
@@ -48,6 +49,14 @@ public class CollectionCoordinator {
     }
 
     public CollectionResult collect(CollectionKind kind, String key) {
+        return collect(kind, key, () -> false);
+    }
+
+    public CollectionResult collectMembersIfMissing(String key, BooleanSupplier alreadyCaptured) {
+        return collect(CollectionKind.MEMBERS, key, alreadyCaptured);
+    }
+
+    private CollectionResult collect(CollectionKind kind, String key, BooleanSupplier alreadyCaptured) {
         // A session advisory lock spans the HTTP calls without opening a SQL transaction.
         // It is shared by all replicas connected to this database and released in finally.
         try (Connection connection = database.getConnection()) {
@@ -57,7 +66,7 @@ public class CollectionCoordinator {
                     runs.save(new CollectionRun(orphan.getId(), orphan.getClanTag(), orphan.getKind(), "FAILED",
                             orphan.getStartedAt(), clock.instant(), "COLLECTION_INTERRUPTED", null, orphan.getDeduplicationKey()));
                 }
-                if (key != null && runs.existsByDeduplicationKeyAndStatus(key, "SUCCESS")) {
+                if (alreadyCaptured.getAsBoolean() || (key != null && runs.existsByDeduplicationKeyAndStatus(key, "SUCCESS"))) {
                     return skipped(kind, "ALREADY_COLLECTED");
                 }
                 UUID id = UUID.randomUUID();

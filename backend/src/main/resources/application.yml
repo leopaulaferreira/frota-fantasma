@@ -82,8 +82,8 @@ awards:
   legendary:
     enabled: ${LEGENDARY_ENABLED:true}
     official: ${LEGENDARY_OFFICIAL:false}
-    record-source: ${LEGENDARY_RECORD_SOURCE:OBSERVED}
-    record-era: ${LEGENDARY_RECORD_ERA:trophy-road-v1}
+    record-source: ${LEGENDARY_RECORD_SOURCE:WEEKLY_CLOSING}
+    record-era: ${LEGENDARY_RECORD_ERA:trophy-road-weekly-v2}
     era-start: ${LEGENDARY_ERA_START:2026-11-25T00:00:00Z}
     trophy-limit: ${LEGENDARY_TROPHY_LIMIT:14000}
     capture-window: ${LEGENDARY_CAPTURE_WINDOW:PT2H}
