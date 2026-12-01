@@ -495,12 +495,23 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
     cycle?.recordSource === "WEEKLY_CLOSING"
       ? result?.candidates.find((member) => member.capturedAt)?.capturedAt
       : null;
+  if (highlights) {
+    return (
+      <section className="legendary-section" aria-label="Fantasma Lendário">
+        <div className="awards awards-four">
+          {highlights}
+          <QueryState query={q}>
+            <LegendaryCard data={data} showConsult />
+          </QueryState>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="legendary-section" aria-label="Fantasma Lendário">
-      <div className={highlights ? "awards awards-four" : "legendary-focus"}>
-        {highlights}
+      <div className="legendary-focus">
         <QueryState query={q}>
-          <LegendaryCard data={data} showConsult={Boolean(highlights)} />
+          <LegendaryCard data={data} />
         </QueryState>
       </div>
       <h2>Apuração do Fantasma Lendário</h2>

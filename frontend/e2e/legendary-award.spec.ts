@@ -69,7 +69,7 @@ test("mostra superação separada da evolução e consulta semanas anteriores", 
     }
     await route.fulfill({ json: data });
   });
-  await page.goto("/premiacoes");
+  await page.goto("/premiacoes/fantasma-lendario");
   const table = page.getByRole("region", { name: "Acompanhamento do Fantasma Lendário" });
   const row = table.getByRole("row").filter({ hasText: "Membro de teste" });
   await expect(row).toContainText("+200"); await expect(row).toContainText("+700");
@@ -88,7 +88,7 @@ test("coleta parcial mostra candidatos sem anunciar vencedor", async ({ page }) 
   const data = result(); data.result!.cycle.status = "INCOMPLETE"; data.result!.cycle.winnerTag = null;
   data.result!.notice = "Ciclo sem resultado: coleta incompleta ou guerra oficial indisponível.";
   await page.route("**/api/legendary-awards?*", route => route.fulfill({ json: data }));
-  await page.goto("/premiacoes");
+  await page.goto("/premiacoes/fantasma-lendario");
   await expect(page.getByText("Dados incompletos", { exact: true })).toBeVisible();
   await expect(page.locator(".legendary-card .award-winner")).toHaveCount(0);
   await expect(page.locator(".legendary-card")).toContainText("Sem vencedor neste ciclo");
@@ -114,7 +114,7 @@ for (const [minutes, delayed] of [[60, false], [61, true]] as const) {
     const captured = new Date(Date.parse(cycle.closesAt) - minutes * 60_000);
     for (const member of data.result!.candidates) member.capturedAt = captured.toISOString();
     await page.route("**/api/legendary-awards?*", route => route.fulfill({ json: data }));
-    await page.goto("/premiacoes");
+    await page.goto("/premiacoes/fantasma-lendario");
     const label = page.getByText(/Troféus registrados em/);
     await expect(label).toContainText(minutes === 60 ? "23:00" : "22:59");
     if (delayed) await expect(label).toContainText("Coleta atrasada");
@@ -132,7 +132,7 @@ test("administrador registra o elenco uma vez e vê o horário e a validade", as
     if (route.request().method() === "POST") writes++;
     return route.fulfill({json:writes ? {...receipt, capturedAt:"2026-12-07T02:40:00Z",members:42,valid:true} : receipt});
   });
-  await page.goto("/premiacoes");
+  await page.goto("/premiacoes/fantasma-lendario");
   const button = page.getByRole("button", {name:"Capturar elenco agora"});
   await button.click();
   const panel = page.getByRole("region", {name:"Captura semanal do elenco"});
@@ -157,7 +157,7 @@ test("explica o desempate e abre a semana e o membro da disputa", async ({page})
     points:[{capturedAt:first.capturedAt,trophies:first.trophies,source:"Elenco"}],
     closings:[{week:cycle.week,trophies:first.trophies,capturedAt:first.capturedAt,source:cycle.recordSource,era:cycle.recordEra}]
   }}));
-  await page.goto("/premiacoes");
+  await page.goto("/premiacoes/fantasma-lendario");
   await expect(page.locator(".legendary-card")).toContainText("O desempate foi pelas medalhas de guerra");
   await page.getByRole("link",{name:"Ver trajetória"}).first().click();
   await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#AAA");
@@ -169,6 +169,7 @@ test("explica o desempate e abre a semana e o membro da disputa", async ({page})
 test("abre a gestão pelo cartão mesmo sem projeção tradicional ou ciclo", async ({ page }) => {
   await page.route("**/api/analytics", route => route.fulfill({ status: 503 }));
   await page.goto("/premiacoes");
+  await expect(page.getByRole("heading", { name: "Apuração do Fantasma Lendário" })).toHaveCount(0);
   await page.locator(".legendary-card").getByRole("link", { name: /Consultar apuração/ }).click();
   await expect(page).toHaveURL(/\/premiacoes\/fantasma-lendario$/);
   await expect(page.getByRole("heading", { name: "Classificação da semana" })).toBeVisible();
