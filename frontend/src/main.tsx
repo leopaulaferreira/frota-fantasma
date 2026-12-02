@@ -40,7 +40,7 @@ import { Compare } from "./pages/Compare";
 import { LegendaryManagement } from "./components/LegendaryAward";
 import { Recommendations, Awards } from "./pages/Recommendations";
 import { Rules } from "./pages/Rules";
-import { AuthGate, useAccount, useAdmin } from "./lib/auth";
+import { AuthGate, useAdmin } from "./lib/auth";
 import { Operations } from "./pages/Operations";
 import { api } from "./lib/api";
 import "./style.css";
@@ -83,7 +83,6 @@ const nav = navGroups.flatMap(group => group.items);
 function App() {
   const { pathname } = useLocation();
   const section = nav.find(([path]) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))?.[1] ?? "Painel do clã";
-  const account = useAccount();
   const admin = useAdmin();
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", {}),
@@ -151,9 +150,6 @@ function App() {
             <strong>{section}</strong>
           </div>
           <div className="account-menu">
-            <span>
-              {account?.username} · {admin ? "Líder" : "Consulta"}
-            </span>
             <button
               disabled={sync.isPending || !admin}
               onClick={() => sync.mutate()}
