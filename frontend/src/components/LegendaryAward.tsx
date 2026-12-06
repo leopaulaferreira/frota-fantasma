@@ -384,8 +384,10 @@ function Classification({
 }) {
   const { cycle, candidates } = result;
   const ranked = candidates.filter((c) => c.eligible);
-  const others = candidates.filter((c) => !c.eligible);
   const final = cycle.status === "COMPLETE";
+  const members = final
+    ? candidates.filter((c) => !c.eligible)
+    : [...candidates].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   function reasons(c: LegendaryCandidate) {
     return c.reasons
       .map((reason) => {
@@ -459,17 +461,18 @@ function Classification({
       ) : (
         <p>{cycleMessage(result)}</p>
       )}
-      {others.length > 0 && (
-        <details key={cycle.week}>
+      {members.length > 0 && (
+        <details key={cycle.week + cycle.status} open={!final}>
           <summary>
             {final ? "Fora da classificação" : "Situação dos membros"} (
-            {others.length})
+            {members.length})
           </summary>
           <ul>
-            {others.map((c) => (
+            {members.map((c) => (
               <li key={c.tag}>
                 <strong>{c.name}</strong>
-                <span>{reasons(c)}</span>
+                <span>{c.eligible ? "Critérios atendidos" : reasons(c)}</span>
+                {!final && <small>Fechamento: {value(c.trophies)} · Superação: {delta(c.improvement)} · Medalhas: {value(c.warMedals)} · Decks: {value(c.decksUsed)}</small>}
                 <Link to={trajectory(c, cycle.week)}>Ver trajetória</Link>
               </li>
             ))}

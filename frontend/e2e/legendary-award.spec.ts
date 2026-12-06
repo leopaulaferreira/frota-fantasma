@@ -187,3 +187,15 @@ test("consulta o indicador de cada título tradicional pelo cartão", async ({ p
     await dialog.getByRole("button", { name: "Fechar explicação" }).click();
   }
 });
+
+test("exibe todos os membros enquanto aguarda a guerra", async ({ page }) => {
+  const data = result();
+  data.result!.cycle.status = "AWAITING_WAR";
+  data.result!.cycle.winnerTag = null;
+  await page.route("**/api/legendary-awards?*", route => route.fulfill({json: data}));
+  await page.goto("/premiacoes/fantasma-lendario");
+  const list = page.locator(".legendary-classification");
+  await expect(list.getByText("Critérios atendidos")).toBeVisible();
+  await expect(list.getByText("Sem histórico")).toBeVisible();
+  await expect(list.getByRole("table")).toHaveCount(0);
+});
