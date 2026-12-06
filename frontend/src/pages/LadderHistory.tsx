@@ -315,11 +315,13 @@ function TrophyHistory({ data }: { data: History }) {
           <article className="panel">
             <span className="ladder-stat-label">
               <TrendingUp aria-hidden="true" size={19} />
-              Variação no período
+              Variação entre leituras
             </span>
             <strong>{delta}</strong>
             <small>
-              {points.length} {points.length === 1 ? "leitura" : "leituras"}
+              {points.length === 1
+                ? `Uma única leitura em ${dateTime(latest.capturedAt)}`
+                : `De ${dateTime(points[0].capturedAt)} até ${dateTime(latest.capturedAt)} · ${points.length} leituras`}
             </small>
           </article>
           <article className="panel">

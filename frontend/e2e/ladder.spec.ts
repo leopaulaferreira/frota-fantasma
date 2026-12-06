@@ -35,6 +35,8 @@ for (const empty of [false, true]) test(`Ladder: histórico ${empty ? "ausente" 
     await expect(page.getByText(/Sem leituras de troféus deste membro/)).toBeVisible();
     await expect(page.locator("svg[role=img]")).toHaveCount(0);
   } else {
+    const variation = page.locator("article").filter({ hasText: "Variação entre leituras" });
+    await expect(variation).toContainText(/26.11.2026.*06:00.*29.11.2026.*09:00/);
     await page.getByText("Leituras do período", {exact:true}).click();
     await expect(page.getByText("-300", { exact: true })).toBeVisible();
     await expect(page.getByText("+500", { exact: true })).toBeVisible();
