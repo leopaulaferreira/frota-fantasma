@@ -116,6 +116,7 @@ test("períodos, seleção manual, amostra incompleta e retorno ao padrão", asy
   await expect(page.locator(".comparison-table thead")).toContainText(
     "14/09/2026",
   );
+  await expect(page.locator(".comparison-table thead")).not.toContainText("Última guerra");
   await page.getByRole("button", { name: "Período mais recente" }).click();
   await expect(page.locator(".comparison-table thead")).toContainText(
     "12/10/2026",

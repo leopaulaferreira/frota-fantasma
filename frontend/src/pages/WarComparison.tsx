@@ -40,6 +40,7 @@ export function WarComparison() {
       "America/Sao_Paulo",
   );
   const wars = closedArchive(archive.data || [], at);
+  const latestOfficialId = wars.find((w) => w.source === "DIRECT_API")?.id;
   const officialCount = wars.filter((w) => w.source === "DIRECT_API").length;
   const rawOffset = Number(url.get("offset") || 0);
   const offset =
@@ -307,10 +308,10 @@ export function WarComparison() {
               <thead>
                 <tr>
                   <th>Jogador</th>
-                  {selected.map((w, i) => (
+                  {selected.map((w) => (
                     <th
                       key={w.id}
-                      className={i === 0 ? "comparison-latest" : ""}
+                      className={w.id === latestOfficialId ? "comparison-latest" : ""}
                     >
                       <Link
                         className="comparison-war-date"
@@ -319,14 +320,8 @@ export function WarComparison() {
                         {date(w.endDate || w.publishedAt).slice(0, 5)}
                       </Link>
                       <small>
-                        {
-                          [
-                            "Última guerra",
-                            "Anterior",
-                            "Há 2 guerras",
-                            "Há 3 guerras",
-                          ][i]
-                        }
+                        {w.id === latestOfficialId ? "Última guerra · " : ""}
+                        Temporada {w.seasonId} · seção {w.sectionIndex}
                       </small>
                       <details className="comparison-metadata">
                         <summary
@@ -344,9 +339,6 @@ export function WarComparison() {
                           </b>
                           <p>
                             Publicação: {date(w.publishedAt)} · ID {w.id}
-                          </p>
-                          <p>
-                            Temporada {w.seasonId} · seção {w.sectionIndex}
                           </p>
                           <p>
                             Período: {date(w.startDate)} → {date(w.endDate)}
@@ -380,10 +372,10 @@ export function WarComparison() {
                         {p.current ? "Membro atual" : "Ex-membro"}
                       </span>
                     </th>
-                    {p.cells.map((c, i) => (
+                    {p.cells.map((c) => (
                       <td
                         key={c.war.id}
-                        className={i === 0 ? "comparison-latest" : ""}
+                        className={c.war.id === latestOfficialId ? "comparison-latest" : ""}
                       >
                         <div className="comparison-score">
                           <strong>
