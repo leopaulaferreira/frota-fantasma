@@ -303,7 +303,7 @@ export function Awards() {
   return (
     <>
       <Heading eyebrow="RECONHECIMENTO" title="Premiações" />
-      <h2>Projeção da semana</h2>
+      <h2>Premiações da semana</h2>
       <LegendaryAward highlights={<QueryState query={q}>
           {q.data?.highlights.map((h) => (
             <AwardCard

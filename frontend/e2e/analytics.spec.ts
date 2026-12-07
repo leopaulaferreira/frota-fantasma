@@ -555,7 +555,7 @@ test("mural mostra fechamento automático e títulos publicados", async ({ page 
   await expect(page.getByText(/Fechamento automático: Segunda-feira às 06h/)).toBeVisible();
   await expect(page.getByText(/Premiações publicadas para o fechamento/)).toBeVisible();
   const final = page.getByRole("heading", { name: "Títulos tradicionais formalizados" });
-  const projection = page.getByRole("heading", { name: "Projeção da semana" });
+  const projection = page.getByRole("heading", { name: "Premiações da semana" });
   await expect(final).toBeVisible();
   expect((await projection.boundingBox())!.y).toBeLessThan((await final.boundingBox())!.y);
   await expect(page.getByRole("link", { name: "Avaliação original →" })).toBeVisible();

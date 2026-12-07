@@ -1,7 +1,9 @@
 import type { PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { date, type Highlight, type Player } from "../lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { TraditionalAwardSummary } from "./TraditionalAwardSummary";
+import { api, ApiError, date, type Highlight, type Player } from "../lib/api";
 import { title } from "../lib/labels";
 import { MetricView } from "./ui";
 
@@ -108,7 +110,7 @@ const awardArt: Record<
 };
 
 export function AwardCard({
-  highlight: h,
+  highlight: projection,
   players,
   week,
 }: {
@@ -116,6 +118,23 @@ export function AwardCard({
   players: Player[];
   week?: string;
 }) {
+  const batch = useQuery({
+    queryKey: ["weekly-award-batch", week],
+    enabled: Boolean(week),
+    refetchInterval: 60000,
+    queryFn: async () => {
+      try {
+        return await api<{ awards: { title: string; evidence: Highlight }[] }>(`/recommendations/awards/${week}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
+  const awards = batch.data?.awards;
+  const published = awards?.find(a => a.title === projection.title);
+  const h = published?.evidence ?? projection;
+  const unawarded = Boolean(awards && !published);
   const visual = awardArt[h.title] || awardArt.CAPITAO_DA_GUERRA;
   const winner = players.find((p) => p.tag === h.playerTag);
   const weeklyDonationPeak = h.title === "GUARDIAO_DA_FROTA"
@@ -130,9 +149,10 @@ export function AwardCard({
       </div>
       <div className="award-content">
         <small className="eyebrow">
-          PROVISÓRIO{week ? " · " + date(week) : ""}
+          {awards ? "FORMALIZADO" : "PROVISÓRIO"}{week ? " · " + date(week) : ""}
         </small>
         <h3>{title(h.title)}</h3>
+        {unawarded ? <p className="muted">Semana encerrada sem vencedor nesta categoria.</p> : <>
         {h.playerTag ? (
           <Link
             className="award-winner"
@@ -145,13 +165,19 @@ export function AwardCard({
         )}
         {weeklyDonationPeak && <p className="muted">Doações · semana encerrada de {date(h.result.period.from)}</p>}
         <MetricView compact consultLabel={`Consultar dados de ${title(h.title)}`} name={weeklyDonationPeak ? "Maior contador semanal coletado" : visual.label} metric={h.result} />
-        {h.title === "CAPITAO_DA_GUERRA" && winner?.wars[0] && (
+        {!published && h.title === "CAPITAO_DA_GUERRA" && winner?.wars[0] && (
           <MetricView
             compact
             name="Decks na guerra"
             metric={winner.wars[0].decksUsed}
           />
         )}
+        {week && !batch.isPending && !batch.isError && <TraditionalAwardSummary
+          key={week + h.playerTag + String(Boolean(published))}
+          highlight={h} week={week} name={winner?.name || h.playerTag || ""}
+          final={Boolean(published)} decks={published ? h.result.reason.match(/decks=(\d+)/)?.[1] : winner?.wars[0]?.decksUsed.value}
+        />}
+        </>}
       </div>
     </article>
   );

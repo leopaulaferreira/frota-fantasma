@@ -47,7 +47,7 @@ export function Overview() {
             </details>}
             <WeeklyEvolution report={r} />
             <div className="section-head">
-              <h2>Premiações previstas</h2>
+              <h2>Premiações da semana</h2>
               <Link to="/premiacoes">Histórico de títulos →</Link>
             </div>
             <div className="awards awards-four">
