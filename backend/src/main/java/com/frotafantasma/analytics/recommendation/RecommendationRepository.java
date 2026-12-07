@@ -83,7 +83,7 @@ public class RecommendationRepository {
                 (r,n)->new AwardBatch(week,r.getObject(1,UUID.class),r.getTimestamp(2).toInstant(),r.getString(3),List.of()),clan,week);
         if (batches.isEmpty()) return Optional.empty();
         var b=batches.getFirst();
-        var awards=sql.query("select title,player_tag,evidence from weekly_award where clan_tag=? and week=? order by title",
+        var awards=sql.query("select title,player_tag,evidence from effective_weekly_award where clan_tag=? and week=? order by title",
                 (r,n)->new FinalAward(r.getString(1),r.getString(2),tree(r.getString(3))),clan,week);
         return Optional.of(new AwardBatch(week,b.evaluationId(),b.finalizedAt(),b.timezone(),awards));
     }
@@ -96,7 +96,7 @@ public class RecommendationRepository {
         args.add(size); args.add((long) page * size);
         var items = sql.query("""
                 select a.week,b.evaluation_id,b.finalized_at,a.title,a.player_tag,a.evidence
-                from weekly_award a join weekly_award_batch b on b.clan_tag=a.clan_tag and b.week=a.week
+                from effective_weekly_award a join weekly_award_batch b on b.clan_tag=a.clan_tag and b.week=a.week
                 """ + filter + " order by a.week desc,a.title,a.player_tag limit ? offset ?",
                 (r,n) -> new ReceivedAward(r.getObject(1,LocalDate.class),r.getObject(2,UUID.class),
                         r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),tree(r.getString(6))),args.toArray());
