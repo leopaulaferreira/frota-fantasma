@@ -19,9 +19,50 @@ public final class DonationCalculator {
     }
     public static List<DonationPeriod> calculate(List<ClanMembershipSnapshot> snapshots,
                                                  List<MembershipEvent> events, ZoneId zone, Instant cutoff) {
+        return calculate(snapshots, events, zone, cutoff, Map.of());
+    }
+
+    // Compare consecutive official rosters, counting only members present in both.
+    static Map<LocalDate, Instant> observedResets(List<ClanMembershipSnapshot> snapshots, Instant cutoff) {
+        var rosters = new TreeMap<Instant, Map<Long, Integer>>();
+        for (var s : snapshots) {
+            if ("DIRECT_API".equals(s.getSource()) && valid(s.getDonations()) && s.getCapturedAt().isBefore(cutoff))
+                rosters.computeIfAbsent(s.getCapturedAt(), k -> new HashMap<>()).put(s.getPlayerId(), s.getDonations());
+        }
+        var resets = new HashMap<LocalDate, Instant>();
+        Map<Long, Integer> previous = Map.of();
+        for (var roster : rosters.entrySet()) {
+            var utc = roster.getKey().atZone(java.time.ZoneOffset.UTC);
+            if (utc.getDayOfWeek() == DayOfWeek.MONDAY) {
+                int positive = 0, drops = 0;
+                for (var member : roster.getValue().entrySet()) {
+                    int before = previous.getOrDefault(member.getKey(), 0);
+                    if (before > 0) {
+                        positive++;
+                        if (member.getValue() < before) drops++;
+                    }
+                }
+                if (drops >= 2 && drops * 2 > positive)
+                    resets.putIfAbsent(utc.toLocalDate(), roster.getKey());
+            }
+            previous = roster.getValue();
+        }
+        return resets;
+    }
+
+    static List<DonationPeriod> calculate(List<ClanMembershipSnapshot> snapshots,
+            List<MembershipEvent> events, ZoneId zone, Instant cutoff, Map<LocalDate, Instant> resetsByWeek) {
         var grouped = new TreeMap<LocalDate, List<ClanMembershipSnapshot>>();
-        snapshots.stream().filter(s -> s.getCapturedAt().isBefore(cutoff)).forEach(s ->
-                grouped.computeIfAbsent(week(s.getCapturedAt(), zone), k -> new ArrayList<>()).add(s));
+        for (var s : snapshots) {
+            Instant at = s.getCapturedAt();
+            if (!at.isBefore(cutoff)) continue;
+            LocalDate key = week(at, zone);
+            Instant boundary = resetsByWeek.get(key);
+            Instant nextBoundary = resetsByWeek.get(key.plusWeeks(1));
+            if (boundary != null && at.isBefore(boundary)) key = key.minusWeeks(1);
+            else if (nextBoundary != null && !at.isBefore(nextBoundary)) key = key.plusWeeks(1);
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(s);
+        }
         var result = new ArrayList<DonationPeriod>();
         ClanMembershipSnapshot precedingWeek = null;
         for (var entry : grouped.entrySet()) {
@@ -50,8 +91,9 @@ public final class DonationCalculator {
                 }
                 previous = row;
             }
-            Instant start = entry.getKey().atStartOfDay(zone).toInstant();
-            Instant end = entry.getKey().plusWeeks(1).atStartOfDay(zone).toInstant();
+            Instant start = resetsByWeek.getOrDefault(entry.getKey(), entry.getKey().atStartOfDay(zone).toInstant());
+            LocalDate next = entry.getKey().plusWeeks(1);
+            Instant end = resetsByWeek.getOrDefault(next, next.atStartOfDay(zone).toInstant());
             String reason = "Limite inferior observado: soma de diferenças positivas; queda do contador inicia novo segmento e soma o valor pós-reset. "
                     + "Não soma o primeiro contador nem diferenças entre semanas ou reingressos. "
                     + "Lacunas e resets ocultos impedem garantir o total exato; período incompleto.";

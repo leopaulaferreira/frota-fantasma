@@ -49,16 +49,17 @@ public final class AnalyticsEngine {
         var events = data.events().stream().filter(e -> e.getObservedAt().isBefore(cutoff))
                 .collect(Collectors.groupingBy(MembershipEvent::getPlayerId));
         Set<Long> knownWarIds = wars.stream().map(War::getId).collect(Collectors.toSet());
+        var resets = DonationCalculator.observedResets(data.snapshots(), cutoff);
         var players = data.players().stream().filter(p -> snapshots.containsKey(p.getId()) || events.containsKey(p.getId())
                         || participants.getOrDefault(p.getId(), List.of()).stream().anyMatch(w -> knownWarIds.contains(w.getWarId())))
                 .sorted(Comparator.comparing(Player::getPlayerTag))
                 .map(p -> player(p, wars, participants.getOrDefault(p.getId(), List.of()),
-                        snapshots.getOrDefault(p.getId(), List.of()), events.getOrDefault(p.getId(), List.of()), cutoff, week, ranks)).toList();
+                        snapshots.getOrDefault(p.getId(), List.of()), events.getOrDefault(p.getId(), List.of()), cutoff, week, ranks, resets)).toList();
         Period calendar = calendar(week);
         var roster = data.clanSnapshots().stream().filter(c -> c.getCapturedAt().isBefore(cutoff))
                 .max(Comparator.comparing(ClanHistory::getCapturedAt).thenComparing(ClanHistory::getId)).orElse(null);
         var clan = clan(players, wars, data.events(), roster, calendar, cutoff);
-        var evolution = evolution(data, cutoff);
+        var evolution = evolution(data, cutoff, resets);
         return new Report(now, week, AnalyticsProperties.VERSION, rules, players, clan, highlights(players, wars, week, calendar), evolution);
     }
 
@@ -99,7 +100,7 @@ public final class AnalyticsEngine {
 
     private PlayerStats player(Player player, List<War> wars, List<WarParticipant> participants,
                                List<ClanMembershipSnapshot> snapshots, List<MembershipEvent> events,
-                               Instant cutoff, LocalDate week, Map<Long, WarRanking> ranks) {
+                               Instant cutoff, LocalDate week, Map<Long, WarRanking> ranks, Map<LocalDate, Instant> resets) {
         var byWar = participants.stream().collect(Collectors.toMap(WarParticipant::getWarId, Function.identity()));
         var latest = snapshots.stream().max(Comparator.comparing(ClanMembershipSnapshot::getCapturedAt)
                 .thenComparing(ClanMembershipSnapshot::getId)).orElse(null);
@@ -171,7 +172,7 @@ public final class AnalyticsEngine {
         }
         metrics.put("observedTenureDays", metric(tenure, Origin.SNAPSHOT_DERIVED, new Period(joined == null ? null : joined.getObservedAt(), latest == null ? null : latest.getCapturedAt(), "CURRENT_MEMBERSHIP_OBSERVED"), 0,
                 tenure == null, true, tenureEvidence, "Tempo aproximado do episódio atual desde último JOIN/BASELINE. BASELINE não é ingresso real; reingresso reinicia a estimativa, e lacunas podem esconder saídas."));
-        var donationPeriods = DonationCalculator.calculate(snapshots, events, rules.timezone(), cutoff);
+        var donationPeriods = DonationCalculator.calculate(snapshots, events, rules.timezone(), cutoff, resets);
         var donations = donationPeriods.stream().filter(d -> d.week().equals(week)).findFirst().map(DonationPeriod::observedDonations)
                 .orElseGet(() -> metric(null, Origin.SNAPSHOT_DERIVED, calendar(week), 0, true, true, List.of(), "Dados insuficientes: são necessários ao menos dois snapshots comparáveis no período."));
         metrics.put("weeklyDonations", donations);
@@ -362,13 +363,13 @@ public final class AnalyticsEngine {
         }
     }
 
-    private List<WeekEvolution> evolution(Data data, Instant cutoff) {
+    private List<WeekEvolution> evolution(Data data, Instant cutoff, Map<LocalDate, Instant> resets) {
         var weeks = new TreeSet<LocalDate>();
         data.wars().stream().filter(w -> w.getPublishedAt().isBefore(cutoff)).forEach(w -> weeks.add(DonationCalculator.week(w.getPublishedAt(), rules.timezone())));
         data.snapshots().stream().filter(s -> s.getCapturedAt().isBefore(cutoff)).forEach(s -> weeks.add(DonationCalculator.week(s.getCapturedAt(), rules.timezone())));
         var donations = new HashMap<LocalDate, List<DonationPeriod>>();
         data.snapshots().stream().collect(Collectors.groupingBy(ClanMembershipSnapshot::getPlayerId)).forEach((id, snapshots) ->
-                DonationCalculator.calculate(snapshots, data.events().stream().filter(e -> e.getPlayerId().equals(id)).toList(), rules.timezone(), cutoff)
+                DonationCalculator.calculate(snapshots, data.events().stream().filter(e -> e.getPlayerId().equals(id)).toList(), rules.timezone(), cutoff, resets)
                         .forEach(d -> donations.computeIfAbsent(d.week(), k -> new ArrayList<>()).add(d)));
         var result = new ArrayList<WeekEvolution>();
         Double previousAverage = null;

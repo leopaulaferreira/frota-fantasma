@@ -10,6 +10,22 @@ class DonationCalculatorTest {
     ClanMembershipSnapshot row(long id,String at,Integer donations) {
         return AnalyticsEngineTest.snapshot(id,1,Instant.parse(at),donations,null);
     }
+    @Test void picoAnteriorAoResetColetivoPermaneceNaSemanaEncerrada() {
+        Instant antes = Instant.parse("2026-11-30T00:15:00Z");
+        Instant depois = Instant.parse("2026-11-30T00:20:00Z");
+        var jogador = List.of(row(1, antes.toString(), 989), row(2, depois.toString(), 0),
+                row(3, "2026-12-05T12:00:00Z", 586));
+        var elenco = new ArrayList<>(jogador);
+        elenco.add(AnalyticsEngineTest.snapshot(4, 2, antes, 80, null));
+        elenco.add(AnalyticsEngineTest.snapshot(5, 2, depois, 0, null));
+        var cutoff = Instant.parse("2026-12-07T12:00:00Z");
+        var resets = DonationCalculator.observedResets(elenco, cutoff);
+        var periods = DonationCalculator.calculate(jogador, List.of(), ZoneOffset.UTC, cutoff, resets);
+        assertThat(periods.getFirst().week()).isEqualTo(LocalDate.parse("2026-11-23"));
+        assertThat(periods.getFirst().peakCounter().value()).isEqualTo(989);
+        assertThat(periods.getLast().peakCounter().value()).isEqualTo(586);
+        assertThat(periods.getLast().peakCounter().period().from()).isEqualTo(depois);
+    }
     @Test void resetNuncaSubtraiDoacoesENaoSomaContadoresRepetidos() {
         var rows=List.of(row(1,"2026-10-05T10:00:00Z",100),row(2,"2026-10-05T11:00:00Z",180),
                 row(3,"2026-10-05T12:00:00Z",5),row(4,"2026-10-05T13:00:00Z",25),row(5,"2026-10-05T14:00:00Z",25));
