@@ -1,3 +1,4 @@
+import { TraditionalAwardSummary } from "../components/TraditionalAwardSummary";
 import { LegendaryAward } from "../components/LegendaryAward";
 import { ElderProspects } from "../components/ElderProspects";
 import { useAdmin } from "../lib/auth";
@@ -361,7 +362,9 @@ export function Awards() {
                   {q.data?.players.find((p) => p.tag === a.playerTag)?.name ||
                     a.playerTag}
                 </Link>
-                <p>{a.evidence.result.reason.replace(/Capitão(?: da Guerra)?/g, "Mestre da Guerra")}</p>
+                <TraditionalAwardSummary highlight={a.evidence} week={a.week}
+                  name={q.data?.players.find((p) => p.tag === a.playerTag)?.name || a.playerTag}
+                  final decks={a.evidence.result.reason.match(/decks=(\d+)/)?.[1]} />
                 <MetricView
                   compact
                   name="Evidências"

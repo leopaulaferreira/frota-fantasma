@@ -199,3 +199,24 @@ test("exibe todos os membros enquanto aguarda a guerra", async ({ page }) => {
   await expect(list.getByText("Sem histórico")).toBeVisible();
   await expect(list.getByRole("table")).toHaveCount(0);
 });
+
+test("resumo distingue projeção, evidência formalizada e categoria sem vencedor", async ({page, context}) => {
+  let closed = false;
+  const h = report.highlights[1];
+  const evidence = {...h, result: {...h.result, value: 586, period: {...h.result.period, basis: "WEEKLY_PEAK_COUNTER_UTC"}}};
+  await page.route("**/api/recommendations/awards/" + report.week, route => closed
+    ? route.fulfill({json: {awards: [{title: h.title, evidence}]}})
+    : route.fulfill({status: 404, json: {detail: "Semana em aberto"}}));
+  await page.goto("/premiacoes");
+  const cards = page.locator(".awards-four > .royale-award:not(.legendary-card)");
+  await expect(cards.getByText(/lidera a projeção/)).toHaveCount(3);
+  closed = true;
+  await page.reload();
+  const guardian = cards.filter({hasText: "Guardião da Frota"});
+  const summary = guardian.locator(".legendary-verdict p");
+  await expect(summary).toContainText("venceu com um pico observado de 586 doações");
+  await expect(cards.getByRole("button", {name:"Copiar resumo"})).toHaveCount(1);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await guardian.getByRole("button", {name:"Copiar resumo"}).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await summary.textContent());
+});
