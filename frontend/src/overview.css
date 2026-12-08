@@ -67,3 +67,16 @@
 .evolution-bars [data-selected=true] .evolution-date { color: #f4d58c; font-weight: bold; }
 .evolution-detail { margin-top: 12px; padding: 12px 16px; background: var(--surface-panel); border: 1px solid var(--border); border-radius: 10px; }
 .evolution-detail ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .5rem 0; list-style: none; padding: 0; }
+.evolution-switch { display: none; }
+.evolution-open { display: block; white-space: normal; line-height: 1.2; }
+@media (min-width: 1101px) {
+  .weekly-evolution .evolution-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .weekly-evolution .evolution-card:last-child { grid-column: auto; }
+}
+@media (max-width: 700px) {
+  .evolution-switch { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+  .evolution-card[data-mobile-active=false] { display: none; }
+  .weekly-evolution .evolution-bars { grid-template-columns: repeat(8,minmax(48px,1fr)); gap: 4px; }
+  .weekly-evolution .evolution-value { font-size: 10px; white-space: normal; overflow-wrap: anywhere; }
+}
+.evolution-bars button { min-width: 0; display: block; box-sizing: border-box; touch-action: manipulation; }

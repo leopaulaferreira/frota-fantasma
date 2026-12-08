@@ -978,3 +978,21 @@ test.describe("galeria README", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test("evolução semanal sincroniza as barras e abre a semana escolhida", async ({page, isMobile}) => {
+  await page.goto("/");
+  const chart = page.locator(".weekly-evolution");
+  await expect(chart.getByText(/Semana de .*Em andamento/)).toBeVisible();
+  if (isMobile) {
+    await chart.getByLabel("Indicador", {exact:true}).selectOption("observedDonations");
+    await expect(chart.locator(".evolution-card:visible")).toHaveCount(1);
+    await chart.locator(".evolution-card:visible button").nth(6).tap();
+  } else {
+    const bars = chart.locator(".evolution-card").first().getByRole("button");
+    await bars.last().focus();
+    await page.keyboard.press("ArrowLeft");
+  }
+  await expect(chart.locator("li:nth-child(7)[data-selected=true]")).toHaveCount(3);
+  await chart.getByRole("link", {name:"Doações observadas"}).click();
+  await expect(page.getByLabel("Filtrar semana de doações")).toHaveValue("2026-10-05");
+});
