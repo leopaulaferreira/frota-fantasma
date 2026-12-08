@@ -89,7 +89,9 @@ function cycleMessage(result: LegendaryOverview["result"] | undefined) {
 function WinnerSummary({
   winner,
   result,
+  allowCopy,
 }: {
+  allowCopy: boolean;
   winner: LegendaryCandidate;
   result: NonNullable<LegendaryOverview["result"]>;
 }) {
@@ -110,6 +112,7 @@ function WinnerSummary({
       <p>
         {text} {decision}
       </p>
+      {allowCopy && <>
       <button
         onClick={async () => {
           try {
@@ -125,11 +128,12 @@ function WinnerSummary({
         Copiar resumo
       </button>
       <small role="status">{copied}</small>
+      </>}
     </div>
   );
 }
 
-export function LegendaryCard({ data, showConsult = false }: { data?: LegendaryOverview; showConsult?: boolean }) {
+export function LegendaryCard({ data, showConsult = false, allowCopy = false }: { data?: LegendaryOverview; showConsult?: boolean; allowCopy?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const result = data?.result;
@@ -213,7 +217,7 @@ export function LegendaryCard({ data, showConsult = false }: { data?: LegendaryO
                 <dd>{value(winner.decksUsed)} / 16</dd>
               </div>
             </dl>
-            <WinnerSummary key={cycle!.week} winner={winner} result={result!} />
+            <WinnerSummary allowCopy={allowCopy} key={cycle!.week} winner={winner} result={result!} />
           </>
         ) : (
           <p className="muted">{cycleMessage(result)}</p>
@@ -514,7 +518,7 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
     <section className="legendary-section" aria-label="Fantasma Lendário">
       <div className="legendary-focus">
         <QueryState query={q}>
-          <LegendaryCard data={data} />
+          <LegendaryCard data={data} allowCopy />
         </QueryState>
       </div>
       <h2>Apuração do Fantasma Lendário</h2>

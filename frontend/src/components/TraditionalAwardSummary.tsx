@@ -2,12 +2,13 @@ import { useState } from "react";
 import { date, format, type Highlight } from "../lib/api";
 import { title } from "../lib/labels";
 
-export function TraditionalAwardSummary({ highlight, week, name, final, decks }: {
+export function TraditionalAwardSummary({ highlight, week, name, final, decks, allowCopy = false }: {
   highlight: Highlight;
   week: string;
   name: string;
   final: boolean;
   decks?: unknown;
+  allowCopy?: boolean;
 }) {
   const [feedback, setFeedback] = useState("");
   const { result } = highlight;
@@ -37,6 +38,7 @@ export function TraditionalAwardSummary({ highlight, week, name, final, decks }:
   const text = `${title(highlight.title)} · Semana de ${date(week)}. ${name} ${final ? "venceu" : "lidera a projeção"} com ${detail}.`;
   return <div className="legendary-verdict">
     <p>{text}</p>
+    {allowCopy && <>
     <button type="button" onClick={async () => {
       try {
         await navigator.clipboard.writeText(text);
@@ -46,5 +48,6 @@ export function TraditionalAwardSummary({ highlight, week, name, final, decks }:
       }
     }}>Copiar resumo</button>
     <small role="status">{feedback}</small>
+    </>}
   </div>;
 }

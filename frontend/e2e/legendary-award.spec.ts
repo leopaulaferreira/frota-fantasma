@@ -200,7 +200,7 @@ test("exibe todos os membros enquanto aguarda a guerra", async ({ page }) => {
   await expect(list.getByRole("table")).toHaveCount(0);
 });
 
-test("resumo distingue projeção, evidência formalizada e categoria sem vencedor", async ({page, context}) => {
+test("resumo distingue projeção, evidência formalizada e categoria sem vencedor", async ({page}) => {
   let closed = false;
   const h = report.highlights[1];
   const evidence = {...h, result: {...h.result, value: 586, period: {...h.result.period, basis: "WEEKLY_PEAK_COUNTER_UTC"}}};
@@ -215,8 +215,5 @@ test("resumo distingue projeção, evidência formalizada e categoria sem venced
   const guardian = cards.filter({hasText: "Guardião da Frota"});
   const summary = guardian.locator(".legendary-verdict p");
   await expect(summary).toContainText("venceu com um pico observado de 586 doações");
-  await expect(cards.getByRole("button", {name:"Copiar resumo"})).toHaveCount(1);
-  await context.grantPermissions(["clipboard-read","clipboard-write"]);
-  await guardian.getByRole("button", {name:"Copiar resumo"}).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await summary.textContent());
+  await expect(page.locator(".awards-four").getByRole("button", {name:"Copiar resumo"})).toHaveCount(0);
 });
