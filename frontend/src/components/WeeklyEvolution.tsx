@@ -1,4 +1,5 @@
-import { date, type Report } from "../lib/api";
+import { useState } from "react";
+import { date, dateTime, format, type Report } from "../lib/api";
 import { evolutionSeries } from "../lib/evolution";
 
 const charts = [
@@ -8,35 +9,60 @@ const charts = [
 ] as const;
 
 export function WeeklyEvolution({ report }: { report: Report }) {
+  const [index, select] = useState(7);
+  const series = charts.map(([key, title, unit]) => ({ key, title, unit, rows: evolutionSeries(report, key) }));
+  const week = series[0].rows[index].week;
+  const current = week === report.week;
+  const captures = report.players.flatMap(p => p.donations.filter(d => d.week === week && d.counterCapturedAt).map(d => d.counterCapturedAt!));
+  const latest = captures.sort().at(-1);
   return (
     <section className="weekly-evolution" aria-labelledby="evolution-title">
       <div className="section-head">
         <h2 id="evolution-title">Evolução semanal</h2>
         <span className="muted">Últimas 8 semanas</span>
       </div>
-      <p className="muted">Guerras por semana de publicação. Participantes podem variar; doações são limites inferiores observados, incluindo ex-membros.</p>
+      <p className="muted">Guerras por semana de publicação. As doações incluem ex-membros e representam o mínimo observado.</p>
       <div className="evolution-grid">
-        {charts.map(([key, title, unit]) => {
-          const series = evolutionSeries(report, key);
-          const maximum = key === "participationPercent" ? 100 : Math.max(1, ...series.map(s => s.value ?? 0));
+        {series.map(({key, title, unit, rows}) => {
+          const maximum = key === "participationPercent" ? 100 : Math.max(1, ...rows.map(s => s.value ?? 0));
           return <article className="evolution-card" key={key}>
             <h3>{title}</h3>
-            <ol className="evolution-bars" aria-label={`${title} por semana`}>
-              {series.map(({ week, value, partial }) => {
-                const formatted = value === null ? "Sem dados" : value.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + unit;
-                return <li key={week} aria-label={`Semana de ${date(week)}: ${formatted}${partial ? ", dados parciais" : ""}`}>
-                  <span className="evolution-value" aria-hidden="true">{value === null ? "—" : formatted}{partial && "*"}</span>
-                  <div className="evolution-track" aria-hidden="true">
-                    {value !== null ? <span className={partial ? "partial" : ""} style={{ height: `${Math.min(100, Math.max(0, value / maximum * 100))}%` }} /> : <span className="evolution-gap">—</span>}
-                  </div>
-                  <span className="evolution-date" aria-hidden="true">{date(week).slice(0, 5)}</span>
-                </li>;
-              })}
+            <ol className="evolution-bars" aria-label={title}>
+              {rows.map(({ week, value, partial }, i) => (
+                <li key={week} data-selected={i === index}>
+                  <button type="button" aria-pressed={i === index}
+                    aria-label={`${title}, semana de ${date(week)}, ${value === null ? "sem dados" : format(value) + unit}`}
+                    onMouseEnter={() => select(i)} onFocus={() => select(i)} onClick={() => select(i)}
+                    onKeyDown={e => {
+                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                      e.preventDefault();
+                      const target = e.key === "ArrowLeft" ? e.currentTarget.parentElement?.previousElementSibling : e.currentTarget.parentElement?.nextElementSibling;
+                      target?.querySelector("button")?.focus();
+                    }}>
+                    <span className="evolution-value">{value === null ? "—" : format(value) + unit}</span>
+                    <span className="evolution-track" aria-hidden="true">
+                      {value !== null ? <span className={partial && week !== report.week ? "partial" : ""} style={{height: `${Math.min(100, value / maximum * 100)}%`}} /> : <span className="evolution-gap">—</span>}
+                    </span>
+                    <span className="evolution-date">{date(week).slice(0, 5)}</span>
+                  </button>
+                </li>
+              ))}
             </ol>
-            <p className="evolution-legend">— Sem dados · * Período incompleto ou amostra insuficiente</p>
           </article>;
         })}
       </div>
+      <section className="evolution-detail" aria-label="Detalhe da semana selecionada">
+        <strong>Semana de {date(week)}{current && " · Em andamento"}</strong>
+        <ul>{series.map(({key,title,unit,rows}) => {
+          const row = rows[index], previous = rows[index - 1]?.value;
+          const delta = row.value !== null && previous != null ? row.value - previous : null;
+          return <li key={key}>{title}: <b>{row.value == null ? "Sem dados" : format(row.value) + unit}</b>
+            {delta !== null && ` (${delta > 0 ? "+" : ""}${format(delta)}${unit === "%" ? " p.p." : ""} vs. semana anterior)`}
+            {row.partial && !current && " · Cobertura parcial"}
+          </li>;
+        })}</ul>
+        {latest && <small>Última coleta de doações da semana: {dateTime(latest)}</small>}
+      </section>
     </section>
   );
 }
