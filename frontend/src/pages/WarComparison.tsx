@@ -47,7 +47,11 @@ export function WarComparison() {
     Number.isSafeInteger(rawOffset) && rawOffset >= 0
       ? Math.min(rawOffset, Math.max(0, Math.ceil(officialCount / 4) - 1) * 4)
       : 0;
-  const selected = selectWars(wars, url.get("wars"), offset);
+  const requestedWeek = url.get("week");
+  const period = analytics.data?.evolution.find(w => w.week === requestedWeek)?.metrics.averagePoints?.period;
+  const selected = requestedWeek
+    ? wars.filter(w => period?.from && period.to && Date.parse(w.publishedAt) >= Date.parse(period.from) && Date.parse(w.publishedAt) < Date.parse(period.to))
+    : selectWars(wars, url.get("wars"), offset);
   const history = useQueries({
     queries: selected.map((w) => ({
       queryKey: ["war-detail", String(w.id)],
@@ -81,6 +85,7 @@ export function WarComparison() {
   const page = (next: number) =>
     setUrl((p) => {
       const q = new URLSearchParams(p);
+      q.delete("week");
       q.delete("wars");
       q.set("offset", String(next));
       return q;
@@ -113,12 +118,12 @@ export function WarComparison() {
   return (
     <>
       <Heading title="Comparativo de Guerras" eyebrow="RESULTADOS DE GUERRA" />
-      <p>Análise de desempenho nas últimas quatro guerras</p>
+      <p>{requestedWeek ? `Guerras publicadas na semana de ${requestedWeek.split("-").reverse().join("/")}` : "Análise de desempenho nas últimas quatro guerras"}</p>
       <QueryState query={query}>
         <section className="panel comparison-controls">
           <div className="toolbar">
             <button
-              disabled={!offset && !url.has("wars")}
+              disabled={!offset && !url.has("wars") && !requestedWeek}
               onClick={() => page(Math.max(0, offset - 4))}
             >
               Período mais recente
@@ -133,7 +138,8 @@ export function WarComparison() {
               onClick={() =>
                 setUrl((p) => {
                   const q = new URLSearchParams(p);
-                  q.delete("wars");
+                  q.delete("week");
+      q.delete("wars");
                   q.delete("offset");
                   return q;
                 })
@@ -163,6 +169,7 @@ export function WarComparison() {
                         // Explicit empty selection must not restore the default silently.
                         setUrl((p) => {
                           const q = new URLSearchParams(p);
+                          q.delete("week");
                           q.set("wars", ids.join(","));
                           q.delete("offset");
                           return q;
@@ -253,7 +260,7 @@ export function WarComparison() {
             onClick={() =>
               setUrl((p) => {
                 const q = new URLSearchParams();
-                for (const k of ["wars", "offset"])
+                for (const k of ["wars", "offset", "week"])
                   if (p.has(k)) q.set(k, p.get(k)!);
                 return q;
               })

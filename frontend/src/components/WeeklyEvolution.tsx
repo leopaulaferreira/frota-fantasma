@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { date, dateTime, format, type Report } from "../lib/api";
 import { evolutionSeries } from "../lib/evolution";
 
@@ -9,6 +10,11 @@ const charts = [
 ] as const;
 
 export function WeeklyEvolution({ report }: { report: Report }) {
+  const navigate = useNavigate();
+  function destination(key: string, week: string) {
+    if (key === "observedDonations") return `/doacoes?week=${week}&ex=1&mode=observed`;
+    return `/comparativo?week=${week}`;
+  }
   const [index, select] = useState(7);
   const series = charts.map(([key, title, unit]) => ({ key, title, unit, rows: evolutionSeries(report, key) }));
   const week = series[0].rows[index].week;
@@ -32,7 +38,10 @@ export function WeeklyEvolution({ report }: { report: Report }) {
                 <li key={week} data-selected={i === index}>
                   <button type="button" aria-pressed={i === index}
                     aria-label={`${title}, semana de ${date(week)}, ${value === null ? "sem dados" : format(value) + unit}`}
-                    onMouseEnter={() => select(i)} onFocus={() => select(i)} onClick={() => select(i)}
+                    onMouseEnter={() => select(i)} onFocus={() => select(i)} onClick={() => {
+                      select(i);
+                      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) navigate(destination(key, week));
+                    }}
                     onKeyDown={e => {
                       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
                       e.preventDefault();
@@ -56,7 +65,7 @@ export function WeeklyEvolution({ report }: { report: Report }) {
         <ul>{series.map(({key,title,unit,rows}) => {
           const row = rows[index], previous = rows[index - 1]?.value;
           const delta = row.value !== null && previous != null ? row.value - previous : null;
-          return <li key={key}>{title}: <b>{row.value == null ? "Sem dados" : format(row.value) + unit}</b>
+          return <li key={key}><Link to={destination(key, week)}>{title}</Link>: <b>{row.value == null ? "Sem dados" : format(row.value) + unit}</b>
             {delta !== null && ` (${delta > 0 ? "+" : ""}${format(delta)}${unit === "%" ? " p.p." : ""} vs. semana anterior)`}
             {row.partial && !current && " · Cobertura parcial"}
           </li>;

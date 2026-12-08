@@ -17,12 +17,13 @@ export function DonationHistory() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get("membro") || "");
   const [former, setFormer] = useState(params.get("ex") === "1");
-  const [mode, setMode] = useState("counter");
+  const [mode, setMode] = useState(params.get("mode") === "observed" ? "observed" : "counter");
   const report = query.data;
   const weeks = report ? donationWeeks(report.week) : [];
   const requestedWeek = params.get("week");
+  const historicalWeek = requestedWeek && report?.evolution.some(w => w.week === requestedWeek) && !weeks.includes(requestedWeek) ? requestedWeek : null;
   const selectedWeek =
-    requestedWeek === "all" || weeks.includes(requestedWeek || "")
+    requestedWeek === "all" || historicalWeek || weeks.includes(requestedWeek || "")
       ? requestedWeek!
       : report?.week || "";
   const visibleWeeks =
@@ -95,6 +96,7 @@ export function DonationHistory() {
                   value={selectedWeek}
                   onChange={(e) => selectWeek(e.target.value)}
                 >
+                  {historicalWeek && <option value={historicalWeek}>Semana de {date(historicalWeek)}</option>}
                   {[...weeks].reverse().map((week) => (
                     <option key={week} value={week}>
                       {week === report.week
