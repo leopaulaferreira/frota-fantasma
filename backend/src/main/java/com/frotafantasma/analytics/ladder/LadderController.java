@@ -23,8 +23,12 @@ public class LadderController {
     public record Closing(String tag,LocalDate week,int trophies,String source,String era,Instant capturedAt) {}
     public record History(LocalDate from,LocalDate to,List<LadderDtos.Member> members,List<LadderDtos.Snapshot> daily,List<Closing> closings) {}
     public record Observation(Instant capturedAt,int trophies,String source) {}
+    public record Climber(String tag, String name, int firstTrophies, int lastTrophies) {
+        int gain() { return lastTrophies - firstTrophies; }
+    }
+    public record ClanClimb(Instant firstAt, Instant lastAt, int compared, List<Climber> leaders) {}
     public record Timeline(Instant start,Instant end,String tag,List<LadderDtos.Member> members,
-                           List<Observation> points,List<Closing> closings) {}
+                           List<Observation> points,List<Closing> closings,ClanClimb clanClimb) {}
 
     @GetMapping("/timeline")
     public Timeline timeline(@RequestParam(required=false) String tag,
@@ -70,7 +74,45 @@ public class LadderController {
             where s.clan_tag=? and s.player_tag=? and s.captured_at>=? and s.captured_at<? order by s.captured_at
             """,(r,n)->new Closing(r.getString(1),r.getObject(2,LocalDate.class),r.getInt(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),
                 api.clanTag(),selected,begin,until);
-        return new Timeline(start,end,selected,members,points,closings);
+        return new Timeline(start,end,selected,members,points,closings,clanClimb(start,end));
+    }
+    private ClanClimb clanClimb(Instant start, Instant end) {
+        return sql.query("""
+            with collections as (
+                select distinct h.run_id, h.captured_at
+                from clan_membership_history h join clan c on c.id=h.clan_id
+                join collection_run r on r.id=h.run_id and r.status='SUCCESS'
+                where c.tag=? and h.source='DIRECT_API' and h.captured_at>=? and h.captured_at<?
+            ), first_run as (
+                select * from collections order by captured_at,run_id limit 1
+            ), last_run as (
+                select * from collections order by captured_at desc,run_id desc limit 1
+            ), members as (
+                select a.run_id as first_id,b.run_id as last_id,p.player_tag,b.name,
+                       a.trophies as first_trophies,b.trophies as last_trophies
+                from first_run f join clan_membership_history a on a.run_id=f.run_id
+                join clan_membership_history b on b.player_id=a.player_id and b.clan_id=a.clan_id
+                join last_run l on l.run_id=b.run_id and l.captured_at>f.captured_at
+                join player p on p.id=a.player_id
+                where a.source='DIRECT_API' and b.source='DIRECT_API'
+                  and a.trophies>=0 and b.trophies>=0
+            )
+            select f.captured_at,l.captured_at,m.player_tag,m.name,m.first_trophies,m.last_trophies
+            from first_run f cross join last_run l left join members m
+              on m.first_id=f.run_id and m.last_id=l.run_id
+            order by m.name,m.player_tag
+            """, rs -> {
+                if (!rs.next()) return new ClanClimb(null,null,0,List.of());
+                Instant first = rs.getTimestamp(1).toInstant(), last = rs.getTimestamp(2).toInstant();
+                var members = new ArrayList<Climber>();
+                do {
+                    if (rs.getString(3) != null) members.add(new Climber(rs.getString(3),rs.getString(4),
+                            rs.getInt(5),rs.getInt(6)));
+                } while (rs.next());
+                int best = members.stream().mapToInt(Climber::gain).max().orElse(0);
+                var leaders = members.stream().filter(m -> best > 0 && m.gain() == best).toList();
+                return new ClanClimb(first,last,members.size(),leaders);
+            }, api.clanTag(), LadderRepository.ts(start), LadderRepository.ts(end));
     }
     @GetMapping public History history(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
         if(to==null) to=clock.instant().atZone(LadderService.ZONE).toLocalDate();
