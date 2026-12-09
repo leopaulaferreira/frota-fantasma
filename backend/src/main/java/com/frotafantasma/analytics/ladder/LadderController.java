@@ -26,7 +26,7 @@ public class LadderController {
     public record Climber(String tag, String name, int firstTrophies, int lastTrophies) {
         int gain() { return lastTrophies - firstTrophies; }
     }
-    public record ClanClimb(Instant firstAt, Instant lastAt, int compared, List<Climber> leaders) {}
+    public record ClanClimb(Instant firstAt, Instant lastAt, int compared, List<Climber> leaders, List<Climber> ranking) {}
     public record Timeline(Instant start,Instant end,String tag,List<LadderDtos.Member> members,
                            List<Observation> points,List<Closing> closings,ClanClimb clanClimb) {}
 
@@ -100,9 +100,9 @@ public class LadderController {
             select f.captured_at,l.captured_at,m.player_tag,m.name,m.first_trophies,m.last_trophies
             from first_run f cross join last_run l left join members m
               on m.first_id=f.run_id and m.last_id=l.run_id
-            order by m.name,m.player_tag
+            order by (m.last_trophies - m.first_trophies) desc, m.name,m.player_tag
             """, rs -> {
-                if (!rs.next()) return new ClanClimb(null,null,0,List.of());
+                if (!rs.next()) return new ClanClimb(null,null,0,List.of(),List.of());
                 Instant first = rs.getTimestamp(1).toInstant(), last = rs.getTimestamp(2).toInstant();
                 var members = new ArrayList<Climber>();
                 do {
@@ -111,7 +111,7 @@ public class LadderController {
                 } while (rs.next());
                 int best = members.stream().mapToInt(Climber::gain).max().orElse(0);
                 var leaders = members.stream().filter(m -> best > 0 && m.gain() == best).toList();
-                return new ClanClimb(first,last,members.size(),leaders);
+                return new ClanClimb(first,last,members.size(),leaders,members);
             }, api.clanTag(), LadderRepository.ts(start), LadderRepository.ts(end));
     }
     @GetMapping public History history(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {

@@ -59,11 +59,14 @@ test("maior subida abre a trajetória de cada líder e preserva o período", asy
     const members = ["#AAA","#BBB"].map(tag => ({tag,name:tag.slice(1),active:true}));
     return route.fulfill({json:{tag,members,start:"2026-11-23T03:00:00Z",end:"2026-11-29T22:00:00Z",points:[],closings:[],
       clanClimb:{firstAt:"2026-11-23T04:00:00Z",lastAt:"2026-11-29T21:00:00Z",compared:2,
+        ranking:members.map(m=>({...m,firstTrophies:9100,lastTrophies:9420})),
         leaders:members.map(m=>({...m,firstTrophies:9100,lastTrophies:9420}))}}});
   });
   await page.goto("/ladder");
   await page.getByLabel("Período",{exact:true}).selectOption("30");
   await expect(page.getByText("2 membros empatados")).toBeVisible();
+  await page.getByText(/Ranking de troféus do período/).click();
+  await expect(page.locator(".clan-ranking tbody tr td:first-child")).toHaveText(["1º","1º"]);
   await page.getByRole("button",{name:"Ver trajetória de BBB"}).click();
   await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#BBB");
   await expect(page.getByLabel("Período",{exact:true})).toHaveValue("30");

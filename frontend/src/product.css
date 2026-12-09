@@ -288,3 +288,9 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 .legendary-classification li span { flex: 1 1 18rem; color: var(--text-secondary); }
 
 .climb-link { display: block; color: #82dbc9; background: transparent; border: 0; padding: 4px 0; }
+
+@media (min-width: 1000px) {
+  .ladder-page .ladder-totals { grid-template-columns: 1fr 1.3fr 1fr minmax(165px,.8fr); }
+}
+.ladder-totals article { align-content: start; align-items: start; }
+.clan-ranking summary { cursor: pointer; font-weight: 600; }

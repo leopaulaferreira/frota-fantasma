@@ -7,11 +7,13 @@ import { useApi, date } from "../lib/api";
 
 type Point = { capturedAt: string; trophies: number; source: string };
 type Closing = Point & { week: string; era: string };
+type Climber = { tag: string; name: string; firstTrophies: number; lastTrophies: number };
 type ClanClimb = {
   firstAt: string | null;
   lastAt: string | null;
   compared: number;
-  leaders: { tag: string; name: string; firstTrophies: number; lastTrophies: number }[];
+  leaders: Climber[];
+  ranking: Climber[];
 };
 type History = {
   clanClimb?: ClanClimb;
@@ -290,17 +292,31 @@ function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag:
     {leaders.length ? <>
       <strong>{signed(leaders[0].lastTrophies - leaders[0].firstTrophies)} troféus</strong>
       {leaders.length > 1 && <span>{leaders.length} membros empatados</span>}
-      {leaders.map(p => <div key={p.tag}>
-        <b>{p.name}</b> · {number.format(p.firstTrophies)} → {number.format(p.lastTrophies)}
-        <button className="climb-link" onClick={() => onSelect(p.tag)} aria-label={`Ver trajetória de ${p.name}`}>Ver trajetória ↗</button>
-      </div>)}
+      {leaders.length === 1 && <button className="climb-link" onClick={() => onSelect(leaders[0].tag)} aria-label={`Ver trajetória de ${leaders[0].name}`}>{leaders[0].name} ↗</button>}
     </> : <span>{!climb?.firstAt ? "Sem coletas de elenco no período." :
       climb.firstAt === climb.lastAt ? "Aguardando segunda leitura." :
       climb.compared === 0 ? "Nenhum membro com troféus nas duas coletas." : "Nenhuma subida no período."}</span>}
-    {climb?.firstAt && <details><summary>Coletas comparadas</summary>
-      <small>{dateTime(climb.firstAt)}{climb.lastAt && climb.firstAt !== climb.lastAt && ` até ${dateTime(climb.lastAt)} · ${climb.compared} membros comparados`}</small>
-    </details>}
   </article>;
+}
+
+function ClanRanking({ climb, onSelect }: { climb: ClanClimb; onSelect: (tag: string) => void }) {
+  let position = 0;
+  let previous: number | null = null;
+  return <details className="panel clan-ranking">
+    <summary>Ranking de troféus do período · {climb.compared} membros</summary>
+    <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt!)} e {dateTime(climb.lastAt!)} (São Paulo).</p>
+    <div className="table-scroll"><table>
+      <thead><tr>{["Posição", "Membro", "Inicial", "Final", "Variação"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+      <tbody>{climb.ranking.map((p, i) => {
+        const gain = p.lastTrophies - p.firstTrophies;
+        if (gain !== previous) position = i + 1;
+        previous = gain;
+        return <tr key={p.tag}><td>{position}º</td>
+          <th scope="row"><button className="climb-link" aria-label={`Ver trajetória de ${p.name}`} onClick={() => onSelect(p.tag)}>{p.name} ↗</button></th>
+          <td>{number.format(p.firstTrophies)}</td><td>{number.format(p.lastTrophies)}</td><td>{signed(gain)}</td></tr>;
+      })}</tbody>
+    </table></div>
+  </details>;
 }
 
 function TrophyHistory({ data, onSelect }: { data: History; onSelect: (tag: string) => void }) {
@@ -364,6 +380,7 @@ function TrophyHistory({ data, onSelect }: { data: History; onSelect: (tag: stri
       )}
         <ClanClimbCard climb={data.clanClimb} onSelect={onSelect} />
       </div>
+      {data.clanClimb?.ranking?.length ? <ClanRanking climb={data.clanClimb} onSelect={onSelect} /> : null}
       {(latest || data.closings.length > 0) && (
         <section className="panel ladder-plot-panel">
           <h2>
