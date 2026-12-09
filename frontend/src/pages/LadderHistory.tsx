@@ -539,10 +539,6 @@ export function LadderHistory() {
       <div className="ladder-arena-stage" {...artInteraction}>
         <Heading title="Evolução da Ladder" eyebrow="TROFÉUS DOS MEMBROS" />
       </div>
-      <p className="ladder-context">
-        Com o backend ligado, o elenco é consultado a cada 30 minutos.
-        Intervalos sem coleta ficam em branco. Horários de São Paulo.
-      </p>
       <div className="panel filters ladder-controls">
         <label>
           Membro{" "}
