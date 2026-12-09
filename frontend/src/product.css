@@ -230,11 +230,11 @@ main .ladder-page .page-masthead { margin-bottom: 0; position: relative; isolati
 .ladder-controls select,.ladder-controls input { width: 100%; min-width: 0; }
 .ladder-page .ladder-totals { margin: 0; }
 .ladder-totals article { position: relative; overflow: hidden; padding: 18px 20px; background: linear-gradient(120deg,#18343b,#10232d 80%); border-top: 2px solid #5ab6a6; }
-.ladder-totals article:last-child { border-top-color: #cea95f; background: linear-gradient(120deg,#30312d,#10232d 80%); }
+.ladder-totals article:nth-child(3) { border-top-color: #cea95f; background: linear-gradient(120deg,#30312d,#10232d 80%); }
 .ladder-stat-label,.ladder-section-title { display: flex; align-items: center; gap: 10px; }
 .ladder-stat-label { color: #cfdee2; font-size: .86rem; }
 .ladder-stat-label svg,.ladder-section-title svg { color: #83cbbe; }
-.ladder-totals article:last-child svg { color: #e5c57f; }
+.ladder-totals article:nth-child(3) svg { color: #e5c57f; }
 .ladder-plot-panel .ladder-chart { display: block; margin: 14px 0; background: linear-gradient(180deg,#19333e,#102630); border-radius: var(--radius-control); }
 .ladder-page summary { cursor: pointer; padding: .65rem 0; }
 .ladder-page .table-scroll { overflow-x: auto; }
@@ -286,3 +286,5 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 .legendary-classification ul { list-style: none; padding: 0; }
 .legendary-classification li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .7rem 0; border-top: 1px solid var(--border); }
 .legendary-classification li span { flex: 1 1 18rem; color: var(--text-secondary); }
+
+.climb-link { display: block; color: #82dbc9; background: transparent; border: 0; padding: 4px 0; }

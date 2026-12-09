@@ -7,7 +7,14 @@ import { useApi, date } from "../lib/api";
 
 type Point = { capturedAt: string; trophies: number; source: string };
 type Closing = Point & { week: string; era: string };
+type ClanClimb = {
+  firstAt: string | null;
+  lastAt: string | null;
+  compared: number;
+  leaders: { tag: string; name: string; firstTrophies: number; lastTrophies: number }[];
+};
 type History = {
+  clanClimb?: ClanClimb;
   start: string;
   end: string;
   tag: string;
@@ -276,7 +283,27 @@ function Plot({
   );
 }
 
-function TrophyHistory({ data }: { data: History }) {
+function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag: string) => void }) {
+  const leaders = climb?.leaders ?? [];
+  return <article className="panel">
+    <span className="ladder-stat-label"><TrendingUp size={19} aria-hidden="true" />Maior subida do clã</span>
+    {leaders.length ? <>
+      <strong>{signed(leaders[0].lastTrophies - leaders[0].firstTrophies)} troféus</strong>
+      {leaders.length > 1 && <span>{leaders.length} membros empatados</span>}
+      {leaders.map(p => <div key={p.tag}>
+        <b>{p.name}</b> · {number.format(p.firstTrophies)} → {number.format(p.lastTrophies)}
+        <button className="climb-link" onClick={() => onSelect(p.tag)} aria-label={`Ver trajetória de ${p.name}`}>Ver trajetória ↗</button>
+      </div>)}
+    </> : <span>{!climb?.firstAt ? "Sem coletas de elenco no período." :
+      climb.firstAt === climb.lastAt ? "Aguardando segunda leitura." :
+      climb.compared === 0 ? "Nenhum membro com troféus nas duas coletas." : "Nenhuma subida no período."}</span>}
+    {climb?.firstAt && <details><summary>Coletas comparadas</summary>
+      <small>{dateTime(climb.firstAt)}{climb.lastAt && climb.firstAt !== climb.lastAt && ` até ${dateTime(climb.lastAt)} · ${climb.compared} membros comparados`}</small>
+    </details>}
+  </article>;
+}
+
+function TrophyHistory({ data, onSelect }: { data: History; onSelect: (tag: string) => void }) {
   const [limit, setLimit] = useState(30);
   const [detail, setDetail] = useState("");
   const points = data.points;
@@ -302,8 +329,8 @@ function TrophyHistory({ data }: { data: History }) {
       : "—";
   return (
     <>
-      {latest && peak ? (
-        <div className="ladder-totals">
+      <div className="ladder-totals">
+        {latest && peak ? <>
           <article className="panel">
             <span className="ladder-stat-label">
               <span className="ladder-cup" aria-hidden="true" />
@@ -332,10 +359,11 @@ function TrophyHistory({ data }: { data: History }) {
             <strong>{number.format(peak.trophies)}</strong>
             <small>{dateTime(peak.capturedAt)}</small>
           </article>
-        </div>
-      ) : (
+        </> : (
         <Empty>Sem leituras de troféus deste membro no período.</Empty>
       )}
+        <ClanClimbCard climb={data.clanClimb} onSelect={onSelect} />
+      </div>
       {(latest || data.closings.length > 0) && (
         <section className="panel ladder-plot-panel">
           <h2>
@@ -564,7 +592,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory key={params.toString()} data={q.data} />}
+        {q.data && <TrophyHistory key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"

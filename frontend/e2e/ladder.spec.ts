@@ -51,3 +51,20 @@ for (const empty of [false, true]) test(`Ladder: histórico ${empty ? "ausente" 
   await expect(page.getByText("Ainda não há fechamento semanal para este membro no período.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("maior subida abre a trajetória de cada líder e preserva o período", async ({page}) => {
+  await page.route("**/api/auth/me", route => route.fulfill({json:{username:"viewer",roles:["VIEWER"]}}));
+  await page.route("**/api/ladder/timeline?*", route => {
+    const tag = new URL(route.request().url()).searchParams.get("tag") ?? "#AAA";
+    const members = ["#AAA","#BBB"].map(tag => ({tag,name:tag.slice(1),active:true}));
+    return route.fulfill({json:{tag,members,start:"2026-11-23T03:00:00Z",end:"2026-11-29T22:00:00Z",points:[],closings:[],
+      clanClimb:{firstAt:"2026-11-23T04:00:00Z",lastAt:"2026-11-29T21:00:00Z",compared:2,
+        leaders:members.map(m=>({...m,firstTrophies:9100,lastTrophies:9420}))}}});
+  });
+  await page.goto("/ladder");
+  await page.getByLabel("Período",{exact:true}).selectOption("30");
+  await expect(page.getByText("2 membros empatados")).toBeVisible();
+  await page.getByRole("button",{name:"Ver trajetória de BBB"}).click();
+  await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#BBB");
+  await expect(page.getByLabel("Período",{exact:true})).toHaveValue("30");
+});
