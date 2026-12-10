@@ -294,3 +294,5 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 }
 .ladder-totals article { align-content: start; align-items: start; }
 .clan-ranking summary { cursor: pointer; font-weight: 600; }
+.clan-ranking tr[aria-current="true"] > * { background: rgba(130, 219, 201, .12); }
+.clan-ranking tr[aria-current="true"] > :first-child { box-shadow: inset 3px 0 #82dbc9; }

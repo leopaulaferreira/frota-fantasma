@@ -312,10 +312,14 @@ function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag:
   </article>;
 }
 
-function ClanRanking({ climb, onSelect }: { climb: ClanClimb; onSelect: (tag: string) => void }) {
+type RankingDisclosure = { rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
+
+function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen }: {
+  climb: ClanClimb; selectedTag: string; onSelect: (tag: string) => void;
+} & RankingDisclosure) {
   let position = 0;
   let previous: number | null = null;
-  return <details className="panel clan-ranking">
+  return <details className="panel clan-ranking" open={rankingOpen} onToggle={e => setRankingOpen(e.currentTarget.open)}>
     <summary>Ranking de troféus do período · {climb.compared} membros</summary>
     <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt!)} e {dateTime(climb.lastAt!)} (São Paulo).</p>
     <div className="table-scroll"><table>
@@ -324,7 +328,7 @@ function ClanRanking({ climb, onSelect }: { climb: ClanClimb; onSelect: (tag: st
         const gain = p.lastTrophies - p.firstTrophies;
         if (gain !== previous) position = i + 1;
         previous = gain;
-        return <tr key={p.tag}><td>{position}º</td>
+        return <tr key={p.tag} aria-current={p.tag === selectedTag ? "true" : undefined}><td>{position}º</td>
           <th scope="row"><button className="climb-link" aria-label={`Ver trajetória de ${p.name}`} onClick={() => onSelect(p.tag)}>{p.name} ↗</button></th>
           <td>{number.format(p.firstTrophies)}</td><td>{number.format(p.lastTrophies)}</td><td>{signed(gain)}</td></tr>;
       })}</tbody>
@@ -332,7 +336,7 @@ function ClanRanking({ climb, onSelect }: { climb: ClanClimb; onSelect: (tag: st
   </details>;
 }
 
-function TrophyHistory({ data, onSelect }: { data: History; onSelect: (tag: string) => void }) {
+function TrophyHistory({ data, onSelect, ...disclosure }: { data: History; onSelect: (tag: string) => void } & RankingDisclosure) {
   const [limit, setLimit] = useState(30);
   const [detail, setDetail] = useState("");
   const points = data.points;
@@ -393,7 +397,7 @@ function TrophyHistory({ data, onSelect }: { data: History; onSelect: (tag: stri
       )}
         <ClanClimbCard climb={data.clanClimb} onSelect={onSelect} />
       </div>
-      {data.clanClimb?.ranking?.length ? <ClanRanking climb={data.clanClimb} onSelect={onSelect} /> : null}
+      {data.clanClimb?.ranking?.length ? <ClanRanking {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
       {(latest || data.closings.length > 0) && (
         <section className="panel ladder-plot-panel">
           <h2>
@@ -546,6 +550,7 @@ export function LadderHistory() {
   if (period === "custom" && from) params.set("from", from);
   if (period === "custom" && to) params.set("to", to);
   const q = useApi<History>("/ladder/timeline?" + params, 60000);
+  const [rankingOpen, setRankingOpen] = useState(false);
   const [showRuns, setShowRuns] = useState(false);
   return (
     <div className="ladder-page">
@@ -618,7 +623,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory key={params.toString()} data={q.data} onSelect={setTag} />}
+        {q.data && <TrophyHistory rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"
