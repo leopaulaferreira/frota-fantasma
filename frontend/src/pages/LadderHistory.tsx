@@ -291,8 +291,21 @@ function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag:
     <span className="ladder-stat-label"><TrendingUp size={19} aria-hidden="true" />Maior subida do clã</span>
     {leaders.length ? <>
       <strong>{signed(leaders[0].lastTrophies - leaders[0].firstTrophies)} troféus</strong>
-      {leaders.length > 1 && <span>{leaders.length} membros empatados</span>}
-      {leaders.length === 1 && <button className="climb-link" onClick={() => onSelect(leaders[0].tag)} aria-label={`Ver trajetória de ${leaders[0].name}`}>{leaders[0].name} ↗</button>}
+      {leaders.length === 1 ? (
+        <>
+          <button className="climb-link" onClick={() => onSelect(leaders[0].tag)} aria-label={`Ver trajetória de ${leaders[0].name}`}>{leaders[0].name} ↗</button>
+          <small>{number.format(leaders[0].firstTrophies)} → {number.format(leaders[0].lastTrophies)}</small>
+        </>
+      ) : (
+        <details>
+          <summary>{leaders.length} membros empatados</summary>
+          {leaders.map(player => (
+            <button key={player.tag} className="climb-link" onClick={() => onSelect(player.tag)}>
+              {player.name} · {number.format(player.firstTrophies)} → {number.format(player.lastTrophies)}
+            </button>
+          ))}
+        </details>
+      )}
     </> : <span>{!climb?.firstAt ? "Sem coletas de elenco no período." :
       climb.firstAt === climb.lastAt ? "Aguardando segunda leitura." :
       climb.compared === 0 ? "Nenhum membro com troféus nas duas coletas." : "Nenhuma subida no período."}</span>}
