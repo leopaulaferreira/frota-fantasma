@@ -27,6 +27,7 @@ export function Heading({
     "": "clan-emblem",
     membros: "archer-queen",
     guerras: "skeleton-king",
+    "guerra-de-hoje": "skeleton-king",
     premiacoes: "royal-ghost",
     anciao: "golden-knight",
     recomendacoes: "royal-ghost",

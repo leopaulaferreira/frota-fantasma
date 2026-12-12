@@ -296,3 +296,11 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 .clan-ranking summary { cursor: pointer; font-weight: 600; }
 .clan-ranking tr[aria-current="true"] > * { background: rgba(130, 219, 201, .12); }
 .clan-ranking tr[aria-current="true"] > :first-child { box-shadow: inset 3px 0 #82dbc9; }
+
+.war-today { display: grid; gap: 1rem; }
+.war-today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
+.war-today h2 { margin: 0; font-size: 1.1rem; }
+.war-today summary { cursor: pointer; font-weight: 600; }
+.war-today-list { list-style: none; margin: 0; padding: 0; }
+.war-today-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.war-today-list span { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -36,6 +36,7 @@ import { Overview } from "./pages/Overview";
 import { Members, PlayerProfile } from "./pages/Players";
 import { WarComparison } from "./pages/WarComparison";
 import { Wars } from "./pages/Wars";
+import { WarToday } from "./pages/WarToday";
 import { Compare } from "./pages/Compare";
 import { LegendaryManagement } from "./components/LegendaryAward";
 import { Recommendations, Awards } from "./pages/Recommendations";
@@ -58,6 +59,7 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
       ["/membros", "Membros", Users],
       ["/doacoes", "Doações", Gift],
       ["/guerras", "Guerras", Swords],
+      ["/guerra-de-hoje", "Guerra de hoje", Activity],
       ["/recomendacoes", "Recomendações", ClipboardList],
       ["/expulsoes", "Revisão semanal", ClipboardCheck],
     ],
@@ -66,7 +68,6 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
     label: "Análises",
     items: [
       ["/comparativo", "Comparativo", GitCompareArrows],
-      ["/comparar", "Comparar jogadores", Users],
       ["/premiacoes", "Premiações", Trophy],
       ["/ladder", "Evolução da Ladder", ChartNoAxesCombined],
     ],
@@ -82,7 +83,7 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
 const nav = navGroups.flatMap(group => group.items);
 function App() {
   const { pathname } = useLocation();
-  const section = nav.find(([path]) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))?.[1] ?? "Painel do clã";
+  const section = nav.find(([path]) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))?.[1] ?? (pathname === "/comparar" ? "Comparar jogadores" : "Painel do clã");
   const admin = useAdmin();
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", {}),
@@ -189,6 +190,7 @@ function App() {
             <Route path="/doacoes" element={<DonationHistory />} />
             <Route path="/membros/:tag" element={<PlayerProfile />} />
             <Route path="/guerras" element={<Wars />} />
+            <Route path="/guerra-de-hoje" element={<WarToday />} />
             <Route path="/guerras/:id" element={<Wars />} />
             <Route
               path="/anciao"
