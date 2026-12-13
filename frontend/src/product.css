@@ -297,10 +297,33 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 .clan-ranking tr[aria-current="true"] > * { background: rgba(130, 219, 201, .12); }
 .clan-ranking tr[aria-current="true"] > :first-child { box-shadow: inset 3px 0 #82dbc9; }
 
-.war-today { display: grid; gap: 1rem; }
-.war-today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
-.war-today h2 { margin: 0; font-size: 1.1rem; }
-.war-today summary { cursor: pointer; font-weight: 600; }
+.war-today { display: grid; gap: 16px; }
+main .war-today .page-masthead, main .war-today .panel { margin: 0; }
+.war-capture, .war-capture strong, .war-capture span { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.war-capture { width: 100%; justify-content: space-between; gap: 8px 20px; }
+.war-capture strong { color: var(--accent-brass); }
+.war-capture span { color: var(--text-secondary); font-size: .82rem; }
+.war-capture time, .war-deck-score, .war-count { font-variant-numeric: tabular-nums; }
+.war-today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 16px; align-items: start; }
+.war-today .war-group { padding: 0; overflow: hidden; }
+.war-group.waiting { --group-color: var(--accent-brass); }
+.war-group.started { --group-color: #83dbcb; }
+.war-group h2, .war-today summary { display: flex; align-items: center; gap: 10px; }
+.war-group h2 { margin: 0; font-size: 1rem; padding: 16px 18px; border-top: 2px solid var(--group-color); background: linear-gradient(105deg,#ffffff08,transparent); }
+.war-group h2 svg { color: var(--group-color); }
+.war-count { margin-left: auto; font-weight: 650; }
+.war-group .war-count { color: var(--group-color); }
 .war-today-list { list-style: none; margin: 0; padding: 0; }
-.war-today-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
-.war-today-list span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.war-group .war-today-list { padding: 0 18px; }
+.war-today-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: 10px 0; border-top: 1px solid var(--border); }
+.war-today-list a { overflow-wrap: anywhere; }
+.war-deck-score { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: .85rem; }
+.war-deck-pips { display: inline-flex; gap: 3px; }
+.war-deck-pips i { width: 8px; height: 12px; border: 1px solid #637e88; border-radius: 2px; transform: skew(-7deg); }
+.war-deck-pips i.used { background: #83dbcb; border-color: #83dbcb; }
+main .war-today details.panel { padding: 0 18px; }
+.war-today summary { cursor: pointer; font-weight: 600; padding: 14px 0; list-style: none; }
+.war-today summary::-webkit-details-marker { display: none; }
+.war-today summary svg { color: var(--text-secondary); }
+.war-today summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.war-today details[open] summary::after { transform: rotate(225deg); }
