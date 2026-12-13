@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { Empty, Heading, QueryState } from "../components/ui";
 import { ApiError, tagPath, useApi } from "../lib/api";
 import {
-  currentPeriod,
+  captureIsToday,
+  periodWeekday,
   groupDecks,
   type DeckRow,
   type Member,
@@ -61,7 +62,7 @@ function RosterDecks({ participants }: { participants: Participant[] }) {
             </details>
           )}
           <details className="panel">
-            <summary>Concluíram hoje ({groups.done.length})</summary>
+            <summary>Concluíram no período ({groups.done.length})</summary>
             <DeckList rows={groups.done} />
           </details>
         </>
@@ -76,6 +77,7 @@ export function WarToday() {
   const current = useApi<Race>("/wars/current", 60000);
   const snapshot = current.data?.snapshot;
   const period = snapshot?.periodType?.toLowerCase();
+  const weekday = periodWeekday(snapshot?.periodIndex ?? null);
   const missing =
     current.error instanceof ApiError && current.error.status === 404;
   return (
@@ -94,16 +96,22 @@ export function WarToday() {
                 </time>{" "}
                 (São Paulo)
               </p>
-              {!currentPeriod(
+              {!captureIsToday(
                 snapshot.capturedAt,
-                snapshot.periodIndex,
                 new Date(current.dataUpdatedAt),
               ) ? (
-                <Empty>Aguardando coleta do período de hoje.</Empty>
+                <Empty>Aguardando a primeira coleta de hoje.</Empty>
               ) : period === "warday" || period === "colosseum" ? (
-                <RosterDecks
-                  participants={current.data?.race.clan.participants ?? []}
-                />
+                <>
+                  <h2>
+                    {weekday
+                      ? `Dia de batalha de ${weekday}`
+                      : "Dia de batalha"}
+                  </h2>
+                  <RosterDecks
+                    participants={current.data?.race.clan.participants ?? []}
+                  />
+                </>
               ) : (
                 <Empty>
                   {period === "training"

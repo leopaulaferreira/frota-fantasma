@@ -2,16 +2,17 @@ export type Member = { tag: string; name: string };
 export type Participant = { tag: string; decksUsedToday?: number | null };
 export type DeckRow = Member & { decks: number | null };
 
-const localDay = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Sao_Paulo", weekday: "short", year: "numeric", month: "numeric", day: "numeric",
+const localDay = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo", dateStyle: "short",
 });
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const weekdays = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
 
-export function currentPeriod(capturedAt: string, period: number | null, now = new Date()) {
-  const captured = new Date(capturedAt);
-  if (localDay.format(captured) !== localDay.format(now) || period === null) return false;
-  const weekday = localDay.formatToParts(now).find(part => part.type === "weekday")?.value;
-  return weekdays[period % 7] === weekday;
+export function captureIsToday(capturedAt: string, now: Date) {
+  return localDay.format(new Date(capturedAt)) === localDay.format(now);
+}
+
+export function periodWeekday(period: number | null) {
+  return period === null ? undefined : weekdays[period % 7];
 }
 
 export function groupDecks(roster: Member[], participants: Participant[]) {
