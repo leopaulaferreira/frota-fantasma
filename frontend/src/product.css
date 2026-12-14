@@ -304,10 +304,11 @@ main .war-today .page-masthead, main .war-today .panel { margin: 0; }
 .war-capture strong { color: var(--accent-brass); }
 .war-capture span { color: var(--text-secondary); font-size: .82rem; }
 .war-capture time, .war-deck-score, .war-count { font-variant-numeric: tabular-nums; }
-.war-today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 16px; align-items: start; }
+.war-today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 16px; align-items: start; }
 .war-today .war-group { padding: 0; overflow: hidden; }
 .war-group.waiting { --group-color: var(--accent-brass); }
-.war-group.started { --group-color: #83dbcb; }
+.war-group.done { --group-color: #83dbcb; }
+.war-group.started { --group-color: #9bbfe6; }
 .war-group h2, .war-today summary { display: flex; align-items: center; gap: 10px; }
 .war-group h2 { margin: 0; font-size: 1rem; padding: 16px 18px; border-top: 2px solid var(--group-color); background: linear-gradient(105deg,#ffffff08,transparent); }
 .war-group h2 svg { color: var(--group-color); }

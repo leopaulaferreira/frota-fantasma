@@ -67,13 +67,13 @@ function RosterDecks({ day }: { day: Day }) {
   return day.members.length ? (
     <>
       <div className="war-today-groups">
-        <section className="panel war-group waiting">
+        <section className="panel war-group done">
           <h2>
-            <Hourglass size={18} aria-hidden="true" />
-            Zero decks observados{" "}
-            <span className="war-count">{groups.waiting.length}</span>
+            <CircleCheck size={18} aria-hidden="true" />
+            Concluíram os ataques{" "}
+            <span className="war-count">{groups.done.length}</span>
           </h2>
-          <DeckList rows={groups.waiting} />
+          <DeckList rows={groups.done} />
         </section>
         <section className="panel war-group started">
           <h2>
@@ -82,6 +82,14 @@ function RosterDecks({ day }: { day: Day }) {
             <span className="war-count">{groups.started.length}</span>
           </h2>
           <DeckList rows={groups.started} />
+        </section>
+        <section className="panel war-group waiting">
+          <h2>
+            <Hourglass size={18} aria-hidden="true" />
+            Nenhum ataque observado{" "}
+            <span className="war-count">{groups.waiting.length}</span>
+          </h2>
+          <DeckList rows={groups.waiting} />
         </section>
       </div>
       {groups.unknown.length > 0 && (
@@ -94,14 +102,6 @@ function RosterDecks({ day }: { day: Day }) {
           <DeckList rows={groups.unknown} />
         </details>
       )}
-      <details className="panel">
-        <summary>
-          <CircleCheck size={18} aria-hidden="true" />
-          Concluíram no período{" "}
-          <span className="war-count">{groups.done.length}</span>
-        </summary>
-        <DeckList rows={groups.done} />
-      </details>
     </>
   ) : (
     <Empty>Sem elenco histórico para esta leitura.</Empty>

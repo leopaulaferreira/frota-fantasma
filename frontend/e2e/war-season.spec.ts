@@ -16,6 +16,11 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await page.goto("/guerra-de-hoje");
   await expect(page.getByRole("button", {pressed:true})).toContainText("17/12");
   await expect(page.getByRole("link",{name:"Novo membro"})).toBeVisible();
+  const cards = page.locator(".war-today-groups > section");
+  await expect(cards.locator("h2")).toHaveText([/Concluíram os ataques/, /Uso parcial de decks/, /Nenhum ataque observado/]);
+  const tops = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  if (test.info().project.name === "desktop") expect(new Set(tops).size).toBe(1);
+  else expect(tops[2]).toBeGreaterThan(tops[1]);
   await page.getByLabel("Semana da temporada").selectOption("0");
   await expect(page.getByRole("button",{pressed:true})).toContainText("13/12");
   await page.getByRole("button",{name:/quinta.*10\/12/i}).click();
