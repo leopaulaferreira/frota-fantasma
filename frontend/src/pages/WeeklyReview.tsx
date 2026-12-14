@@ -122,19 +122,20 @@ function PrivateWeeklyReview() {
     notes.data?.notes.filter(
       (n) => n.playerTag === tag && n.status === "ACTIVE",
     ) || [];
-  const rows =
+  const matchingMembers =
     r?.members
       .filter(
         (p) =>
           matchesProgress(p.tag) &&
-          (!filter || p.participation?.group === filter) &&
           matchesRule(p) &&
           (p.name + p.tag)
             .toLocaleLowerCase("pt-BR")
             .includes(search.trim().toLocaleLowerCase("pt-BR")) &&
           (!justified ||
             activeNotes(p.tag).some((n) => n.kind === "JUSTIFICATION")),
-      )
+      ) ?? [];
+  const rows = matchingMembers
+      .filter(p => !filter || p.participation?.group === filter)
       .sort((a, b) => {
         const value = (p: WeeklyReviewMember): number | string | null => {
           switch (sort) {
@@ -169,7 +170,7 @@ function PrivateWeeklyReview() {
             : Number(x) - Number(y)) * (descending ? -1 : 1) ||
           a.tag.localeCompare(b.tag)
         );
-      }) || [];
+      });
   return (
     <>
       <Heading eyebrow="AVALIAÇÃO DOS MEMBROS" title="Revisão semanal">
@@ -189,11 +190,11 @@ function PrivateWeeklyReview() {
           <input
             type="date"
             aria-label="Semana da revisão"
-            value={week}
+            value={week || r?.week || ""}
             onChange={(e) => {
               setNotice("");
               setProgress("");
-              setWeek(e.target.value);
+              setWeek(mondayOf(e.target.value));
               setFilter("");
             }}
           />
@@ -287,11 +288,11 @@ function PrivateWeeklyReview() {
                   key={key}
                   className={filter === key ? "selected" : ""}
                   aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
+                  onClick={() => setFilter(filter === key ? "" : key)}
                 >
                   <strong>
                     {
-                      r.members.filter((p) => p.participation?.group === key)
+                      matchingMembers.filter((p) => p.participation?.group === key)
                         .length
                     }
                   </strong>
@@ -384,10 +385,7 @@ function PrivateWeeklyReview() {
                 Critério de revisão
                 <select
                   value={criterion}
-                  onChange={(e) => {
-                    setCriterion(e.target.value);
-                    setFilter("");
-                  }}
+                  onChange={(e) => setCriterion(e.target.value)}
                 >
                   <option value="">Todos os critérios</option>
                   <option value="points">Abaixo da meta de pontos</option>
@@ -440,6 +438,13 @@ function PrivateWeeklyReview() {
                 </label>
               )}
             </div>
+            {((!r.membersFresh && ["offline", "donations"].includes(criterion)) ||
+              ((!r.membersFresh || !r.riverFresh) && ["points", "zero", "decks", "closedLive"].includes(criterion))) && (
+              <p className="callout" role="status">
+                Este critério exige uma coleta válida na última hora antes do recorte.
+                Para consultar o histórico disponível, selecione “Duas guerras abaixo da meta”.
+              </p>
+            )}
             {criterion === "donations" && (
               <p className="muted">
                 Contador de doações na captura do elenco, não o total
@@ -680,7 +685,7 @@ function PrivateWeeklyReview() {
                   ? "Sem elenco coletado para este recorte. Consulte as coletas."
                   : progress
                     ? "Nenhum membro corresponde ao andamento e aos demais filtros selecionados."
-                    : filter === "REVIEW"
+                    : filter === "PRIORITY"
                       ? "Nenhum sinal confirmado nesta seleção. Confira também o grupo de dados pendentes e as fontes acima."
                       : "Nenhum membro nesta seleção."}
               </Empty>

@@ -193,3 +193,21 @@ test("consulta não solicita dados privados", async ({ page }) => {
   ).toBeVisible();
   expect(requests).toBe(0);
 });
+
+test("combina grupo e critério e consulta a segunda-feira da data escolhida", async ({ page }) => {
+  await page.goto("/expulsoes");
+  const semana = page.getByLabel("Semana da revisão", {exact:true});
+  await expect(semana).toHaveValue(report.week);
+  const request = page.waitForRequest(r => new URL(r.url()).pathname === "/api/leadership/weekly-review" && new URL(r.url()).searchParams.get("week") === "2026-10-05");
+  await semana.fill("2026-10-11");
+  await request;
+  await expect(semana).toHaveValue("2026-10-05");
+  await page.getByLabel("Filtrar revisão").selectOption("FOLLOW");
+  await page.getByLabel("Critério de revisão").selectOption("twoBelow");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Viagem avisada");
+  const group = page.getByRole("button", { name: "1 Acompanhar" });
+  await expect(group).toHaveAttribute("aria-pressed","true");
+  await group.click();
+  await expect(rows(page)).toHaveCount(2);
+});
