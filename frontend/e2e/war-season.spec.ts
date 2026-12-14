@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("abre no período da API e mantém elenco e leituras da semana selecionada", async ({ page }) => {
+  const sample = (period: number, tag: string, name: string, decks: number | null, capturedAt: string) =>
+    ({ period, type: "warDay", capturedAt, rosterAt: capturedAt, members: [{ tag, name, decks }] });
+  const season = {
+    start: "2026-12-07", latestPeriod: 10,
+    days: [
+      sample(3, "#A", "Primeiro membro", 0, "2026-12-10T18:00:00Z"),
+      sample(6, "#B", "Outro membro", null, "2026-12-14T03:15:00Z"),
+      sample(10, "#C", "Novo membro", 3, "2026-12-18T04:00:00Z"),
+    ],
+  };
+  await page.route("**/api/auth/me", r => r.fulfill({json:{username:"teste",roles:["ADMIN"]}}));
+  await page.route("**/api/wars/season", r => r.fulfill({json:season}));
+  await page.goto("/guerra-de-hoje");
+  await expect(page.getByRole("button", {pressed:true})).toContainText("17/12");
+  await expect(page.getByRole("link",{name:"Novo membro"})).toBeVisible();
+  await page.getByLabel("Semana da temporada").selectOption("0");
+  await expect(page.getByRole("button",{pressed:true})).toContainText("13/12");
+  await page.getByRole("button",{name:/quinta.*10\/12/i}).click();
+  await expect(page.getByRole("link",{name:"Primeiro membro"})).toBeVisible();
+  await page.getByText("Resumo semanal por membro").click();
+  const matrix = page.getByRole("table");
+  await expect(matrix.getByRole("row",{name:/Primeiro membro/})).toContainText("0/4");
+  await expect(matrix.getByRole("row",{name:/Outro membro/})).toContainText("—");
+  await expect(matrix).not.toContainText("Novo membro");
+  await page.getByRole("button",{name:/sexta.*11\/12/i}).click();
+  await expect(page.getByText("Sem coleta registrada neste dia.")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
