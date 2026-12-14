@@ -1,0 +1,348 @@
+import { useState } from "react";
+import {
+  Clock3,
+  Layers3,
+  Swords,
+  Hourglass,
+  CircleCheck,
+  CircleHelp,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import { Empty, Heading, QueryState } from "../components/ui";
+import { tagPath, useApi } from "../lib/api";
+import { periodWeekday, groupDecks, type DeckRow } from "../lib/warToday";
+
+type Day = {
+  period: number;
+  type: string;
+  capturedAt: string;
+  rosterAt: string | null;
+  members: DeckRow[];
+};
+type Season = { start: string | null; latestPeriod: number; days: Day[] };
+
+function periodDate(start: string, period: number) {
+  const date = new Date(start + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + period);
+  return date.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+const timestamp = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+function DeckList({ rows }: { rows: DeckRow[] }) {
+  return (
+    <ul className="war-today-list">
+      {rows.map((row) => (
+        <li key={row.tag}>
+          <Link to={`/membros/${tagPath(row.tag)}`}>{row.name}</Link>
+          <span className="war-deck-score">
+            {row.decks !== null && (
+              <span className="war-deck-pips" aria-hidden="true">
+                {[1, 2, 3, 4].map((slot) => (
+                  <i
+                    key={slot}
+                    className={slot <= row.decks! ? "used" : undefined}
+                  />
+                ))}
+              </span>
+            )}
+            {row.decks === null ? "Sem leitura" : `${row.decks} / 4`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RosterDecks({ day }: { day: Day }) {
+  const groups = groupDecks(day.members);
+  return day.members.length ? (
+    <>
+      <div className="war-today-groups">
+        <section className="panel war-group waiting">
+          <h2>
+            <Hourglass size={18} aria-hidden="true" />
+            Zero decks observados{" "}
+            <span className="war-count">{groups.waiting.length}</span>
+          </h2>
+          <DeckList rows={groups.waiting} />
+        </section>
+        <section className="panel war-group started">
+          <h2>
+            <Layers3 size={18} aria-hidden="true" />
+            Uso parcial de decks{" "}
+            <span className="war-count">{groups.started.length}</span>
+          </h2>
+          <DeckList rows={groups.started} />
+        </section>
+      </div>
+      {groups.unknown.length > 0 && (
+        <details className="panel">
+          <summary>
+            <CircleHelp size={18} aria-hidden="true" />
+            Sem leitura de decks{" "}
+            <span className="war-count">{groups.unknown.length}</span>
+          </summary>
+          <DeckList rows={groups.unknown} />
+        </details>
+      )}
+      <details className="panel">
+        <summary>
+          <CircleCheck size={18} aria-hidden="true" />
+          Concluíram no período{" "}
+          <span className="war-count">{groups.done.length}</span>
+        </summary>
+        <DeckList rows={groups.done} />
+      </details>
+    </>
+  ) : (
+    <Empty>Sem elenco histórico para esta leitura.</Empty>
+  );
+}
+
+function WeekMatrix({
+  days,
+  periods,
+  start,
+}: {
+  days: Map<number, Day>;
+  periods: number[];
+  start: string;
+}) {
+  const rows = new Map<string, { name: string; cells: Map<number, DeckRow> }>();
+  for (const period of periods) {
+    for (const member of days.get(period)?.members ?? []) {
+      const row = rows.get(member.tag) ?? {
+        name: member.name,
+        cells: new Map<number, DeckRow>(),
+      };
+      row.cells.set(period, member);
+      row.name = member.name;
+      rows.set(member.tag, row);
+    }
+  }
+  return (
+    <details className="panel season-matrix">
+      <summary>
+        <Layers3 size={18} />
+        Resumo semanal por membro <span className="war-count">{rows.size}</span>
+      </summary>
+      {rows.size ? (
+        <div className="table-scroll">
+          <table>
+            <caption>
+              Última leitura de cada dia (São Paulo) · — indica ausência de
+              leitura
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Membro</th>
+                {periods.map((p) => (
+                  <th scope="col" key={p}>
+                    {periodDate(start, p)}
+                    <small>
+                      {days.has(p)
+                        ? timestamp.format(new Date(days.get(p)!.capturedAt))
+                        : "Sem coleta"}
+                    </small>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...rows.entries()]
+                .sort((a, b) => a[1].name.localeCompare(b[1].name, "pt-BR"))
+                .map(([tag, row]) => (
+                  <tr key={tag}>
+                    <th scope="row">
+                      <Link to={`/membros/${tagPath(tag)}`}>{row.name}</Link>
+                    </th>
+                    {periods.map((p) => {
+                      const count = row.cells.get(p)?.decks;
+                      return (
+                        <td key={p}>
+                          <span
+                            title={
+                              count == null
+                                ? "Sem leitura"
+                                : `${count}/4 observados em ${timestamp.format(new Date(days.get(p)!.capturedAt))} (SP)`
+                            }
+                            className="season-cell"
+                            data-complete={count === 4}
+                          >
+                            {count == null ? (
+                              <abbr title="Sem leitura deste membro na captura">
+                                —
+                              </abbr>
+                            ) : (
+                              `${count}/4`
+                            )}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty>Sem leituras de batalha nesta semana.</Empty>
+      )}
+    </details>
+  );
+}
+
+function SeasonView({ season, start }: { season: Season; start: string }) {
+  const [choice, setChoice] = useState<number | null>(null);
+  const selected = choice ?? season.latestPeriod;
+  const week = Math.floor(selected / 7);
+  const days = new Map(season.days.map((d) => [d.period, d]));
+  const periods = [3, 4, 5, 6].map((offset) => week * 7 + offset);
+  const day = days.get(selected);
+  const battle = ["warday", "colosseum"].includes(
+    day?.type?.toLowerCase() ?? "",
+  );
+  const captured = day?.members.filter((m) => m.decks != null) ?? [];
+  const completed = captured.filter((m) => m.decks === 4).length;
+  function selectWeek(w: number) {
+    if (w === Math.floor(season.latestPeriod / 7)) setChoice(null);
+    else
+      setChoice(
+        season.days
+          .filter((d) => Math.floor(d.period / 7) === w && d.period % 7 >= 3)
+          .at(-1)?.period ?? w * 7 + 3,
+      );
+  }
+  return (
+    <>
+      <section className="panel season-console">
+        <header>
+          <label>
+            Semana da temporada
+            <select
+              value={week}
+              onChange={(e) => selectWeek(Number(e.target.value))}
+            >
+              {Array.from(
+                { length: Math.floor(season.latestPeriod / 7) + 1 },
+                (_, w) => (
+                  <option key={w} value={w}>
+                    Semana {w + 1} · {periodDate(start, w * 7)} a{" "}
+                    {periodDate(start, w * 7 + 6)}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <span className="season-origin">
+            <Clock3 size={15} />
+            Última coleta da temporada{" "}
+            <b>
+              {timestamp.format(
+                new Date(days.get(season.latestPeriod)!.capturedAt),
+              )}{" "}
+              (SP)
+            </b>
+          </span>
+        </header>
+        <nav aria-label="Dias de batalha" className="season-days">
+          {(season.latestPeriod % 7 < 3 &&
+          week === Math.floor(season.latestPeriod / 7)
+            ? [season.latestPeriod, ...periods]
+            : periods
+          ).map((p) => {
+            const reading = days.get(p);
+            return (
+              <button
+                type="button"
+                key={p}
+                aria-pressed={p === selected}
+                onClick={() => setChoice(p === season.latestPeriod ? null : p)}
+              >
+                <span>
+                  {p % 7 < 3 ? "Treino" : periodWeekday(p)}{" "}
+                  <b>{periodDate(start, p)}</b>
+                </span>
+                <small>
+                  {reading
+                    ? `${reading.members.filter((m) => m.decks != null).length} com leitura`
+                    : p > season.latestPeriod
+                      ? "Próximo período"
+                      : "Sem coleta"}
+                </small>
+              </button>
+            );
+          })}
+        </nav>
+      </section>
+      <WeekMatrix days={days} periods={periods} start={start} />
+      {day && battle ? (
+        <>
+          <section className="season-reading">
+            <div>
+              <h2>
+                <Swords size={20} />
+                Batalha de {periodWeekday(selected)}
+              </h2>
+              <small>
+                Última leitura de {timestamp.format(new Date(day.capturedAt))}{" "}
+                (SP)
+              </small>
+            </div>
+            <div className="season-completion">
+              <strong>
+                {completed} / {captured.length}
+              </strong>
+              <span>com 4 decks entre os observados</span>
+              <progress
+                aria-label="Membros observados com quatro decks"
+                value={completed}
+                max={captured.length || 1}
+              />
+            </div>
+          </section>
+          <RosterDecks day={day} />
+        </>
+      ) : (
+        <Empty>
+          {day
+            ? day.type?.toLowerCase() === "training"
+              ? "Dia de treino."
+              : "Dia de batalha ainda não confirmado."
+            : selected > season.latestPeriod
+              ? "Aguardando este período da corrida."
+              : "Sem coleta registrada neste dia."}
+        </Empty>
+      )}
+    </>
+  );
+}
+
+export function WarSeason() {
+  const query = useApi<Season>("/wars/season", 60000);
+  return (
+    <div className="war-today war-season">
+      <Heading title="Guerra da temporada" eyebrow="PARTICIPAÇÃO DO CLÃ" />
+      <QueryState query={query}>
+        {query.data?.start && query.data.days.length ? (
+          <SeasonView
+            key={query.data.start}
+            start={query.data.start}
+            season={query.data}
+          />
+        ) : (
+          <Empty>Aguardando a primeira coleta da corrida.</Empty>
+        )}
+      </QueryState>
+    </div>
+  );
+}

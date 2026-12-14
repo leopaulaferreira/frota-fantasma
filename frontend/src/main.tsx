@@ -36,7 +36,7 @@ import { Overview } from "./pages/Overview";
 import { Members, PlayerProfile } from "./pages/Players";
 import { WarComparison } from "./pages/WarComparison";
 import { Wars } from "./pages/Wars";
-import { WarToday } from "./pages/WarToday";
+import { WarSeason } from "./pages/WarSeason";
 import { Compare } from "./pages/Compare";
 import { LegendaryManagement } from "./components/LegendaryAward";
 import { Recommendations, Awards } from "./pages/Recommendations";
@@ -59,7 +59,7 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
       ["/membros", "Membros", Users],
       ["/doacoes", "Doações", Gift],
       ["/guerras", "Guerras", Swords],
-      ["/guerra-de-hoje", "Guerra de hoje", Activity],
+      ["/guerra-da-temporada", "Guerra da temporada", Activity],
       ["/recomendacoes", "Recomendações", ClipboardList],
       ["/expulsoes", "Revisão semanal", ClipboardCheck],
     ],
@@ -190,7 +190,8 @@ function App() {
             <Route path="/doacoes" element={<DonationHistory />} />
             <Route path="/membros/:tag" element={<PlayerProfile />} />
             <Route path="/guerras" element={<Wars />} />
-            <Route path="/guerra-de-hoje" element={<WarToday />} />
+            <Route path="/guerra-de-hoje" element={<Navigate to="/guerra-da-temporada" replace />} />
+            <Route path="/guerra-da-temporada" element={<WarSeason />} />
             <Route path="/guerras/:id" element={<Wars />} />
             <Route
               path="/anciao"

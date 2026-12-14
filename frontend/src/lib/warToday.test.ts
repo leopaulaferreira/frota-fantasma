@@ -1,22 +1,16 @@
 import { expect, it } from "vitest";
-import { captureIsToday, periodWeekday, groupDecks } from "./warToday";
+import { periodWeekday, groupDecks } from "./warToday";
 
-it("mantém ausência e contagem inválida separadas de zero e exclui ex-membros", () => {
-  const roster = ["zero", "parcial", "completo", "ausente", "inválido"].map(tag => ({ tag, name: tag }));
-  const readings = ["zero", "parcial", "completo", "inválido", "saiu"].map((tag, i) => ({
-    tag, decksUsedToday: [0, 3, 4, 5, 0][i],
-  }));
-  const groups = groupDecks(roster, readings);
-  expect(groups.waiting.map(p => p.tag)).toEqual(["zero"]);
-  expect(groups.started[0].decks).toBe(3);
-  expect(groups.done[0].decks).toBe(4);
-  expect(groups.unknown.map(p => p.tag)).toEqual(["ausente", "inválido"]);
+it("separa ausências de leitura de zero e identifica o uso parcial", () => {
+  const groups = groupDecks([0, 3, 4, null, 5].map((decks, i) => ({ tag: String(i), name: String(i), decks })));
+  expect(groups.waiting.map(p => p.decks)).toEqual([0]);
+  expect(groups.started.map(p => p.decks)).toEqual([3]);
+  expect(groups.done.map(p => p.decks)).toEqual([4]);
+  expect(groups.unknown).toHaveLength(2);
 });
 
-it("exibe a coleta de domingo à 01h09 ainda no dia de batalha de sábado", () => {
-  const now = new Date("2026-12-13T04:10:00Z");
-  expect(captureIsToday("2026-12-13T04:09:35Z", now)).toBe(true);
+it("mantém o dia oficial na virada e nas semanas seguintes", () => {
   expect(periodWeekday(5)).toBe("sábado");
   expect(periodWeekday(6)).toBe("domingo");
-  expect(captureIsToday("2026-12-13T02:59:00Z", now)).toBe(false);
+  expect(periodWeekday(33)).toBe("sábado");
 });
