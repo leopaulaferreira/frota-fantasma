@@ -214,3 +214,16 @@ test("combina grupo e critério e consulta a segunda-feira da data escolhida", a
   await page.getByRole("button", { name: "Remover filtro: Duas guerras abaixo da meta" }).click();
   await expect(rows(page)).toHaveCount(4);
 });
+
+test("abre a revisão pelo filtro de doações na semana e no membro confirmados", async ({page}) => {
+  const {report: analytics} = await import("./fixtures");
+  await page.route("**/api/analytics", route => route.fulfill({json: {...analytics, week: report.week}}));
+  await page.goto("/membros/doacoes");
+  await page.getByLabel("Duas semanas completas com zero doações").check();
+  await expect(page.getByRole("link", {name: "Abrir revisão"})).toHaveCount(1);
+  await page.getByRole("link", {name: "Abrir revisão"}).click();
+  await expect(page.getByLabel("Semana da revisão", {exact: true})).toHaveValue(report.week);
+  await expect(page.getByLabel("Critério de revisão")).toHaveValue("zeroDonations");
+  await expect(page.getByLabel("Buscar na revisão")).toHaveValue("#BOTH");
+  await expect(page.getByRole("button", {name: /Duas regras$/})).toHaveAttribute("aria-expanded", "true");
+});

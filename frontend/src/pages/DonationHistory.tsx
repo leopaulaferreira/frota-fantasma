@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useApi, date, dateTime, format, num, type Report } from "../lib/api";
 import { donationWeeks, observedWindow, regularityWeeks, donationRegularity } from "../lib/donationHistory";
 import {
@@ -10,9 +10,15 @@ import {
   MetricView,
   Empty,
 } from "../components/ui";
+import { useAdmin } from "../lib/auth";
+import type { WeeklyReviewReport } from "../lib/weeklyReview";
+import { shiftWeek } from "../lib/weeks";
 import { MemberNavigation } from "../components/MemberNavigation";
 
 export function DonationHistory() {
+  const admin = useAdmin();
+  const [zeroOnly, setZeroOnly] = useState(false);
+  const showReview = admin && zeroOnly;
   const query = useApi<Report>("/analytics", 60000);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get("membro") || "");
@@ -97,6 +103,11 @@ export function DonationHistory() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              {admin && <label className="check">
+                <input type="checkbox" checked={zeroOnly} onChange={event => setZeroOnly(event.target.checked)} />
+                Duas semanas completas com zero doações
+              </label>}
+              {!showReview && <>
               <select
                 aria-label="Valores do histórico de doações"
                 value={mode}
@@ -115,7 +126,9 @@ export function DonationHistory() {
                 />
                 Incluir ex-membros
               </label>
+              </>}
             </div>
+            {showReview && referenceWeek ? <ZeroDonationReview week={referenceWeek} search={search} /> : <>
             <p className="muted">
               {mode === "counter"
                 ? "Cada coluna mostra o último número informado pelo jogo naquela semana, com horário da captura. O número pode ser anterior ao fechamento ou posterior a um reset; abra a explicação para conferir. Ordem: contador da semana selecionada (semana atual na visão de seis semanas)."
@@ -218,9 +231,29 @@ export function DonationHistory() {
             {!rows.length && (
               <Empty>Nenhum membro corresponde aos filtros.</Empty>
             )}
+            </>}
           </>
         )}
       </QueryState>
     </>
   );
+}
+
+function ZeroDonationReview({ week, search }: { week: string; search: string }) {
+  const review = useApi<WeeklyReviewReport>("/leadership/weekly-review?week=" + week, 60000);
+  const term = search.trim().toLocaleLowerCase("pt-BR");
+  const confirmed = review.data?.members.filter(member => member.participation?.twoZeroDonations) ?? [];
+  const matches = confirmed.filter(member => (member.name + member.tag).toLocaleLowerCase("pt-BR").includes(term));
+  return <QueryState query={review}>
+    <p className="muted">Revisão de {date(week)} · elenco do recorte. Exige contadores zerados nas semanas de {date(shiftWeek(week, -2))} e {date(shiftWeek(week, -1))}, com vínculo contínuo e cobertura de até uma hora entre coletas.</p>
+    {matches.length ? <Table headers={["Membro", "Semanas zeradas", "Revisão semanal"]}>
+      {matches.map(member => (
+        <tr key={member.tag}>
+          <td>{member.name}<small>{member.tag}</small></td>
+          <td>2 de 2 confirmadas</td>
+          <td><Link to={"/expulsoes?" + new URLSearchParams({ week, membro: member.tag, criterio: "zeroDonations" })}>Abrir revisão</Link></td>
+        </tr>
+      ))}
+    </Table> : <Empty>{confirmed.length ? "Nenhum membro corresponde à busca." : "Nenhum membro com duas semanas zeradas confirmadas neste recorte."}</Empty>}
+  </QueryState>;
 }

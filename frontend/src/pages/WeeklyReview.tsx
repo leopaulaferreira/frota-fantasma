@@ -99,7 +99,7 @@ function PrivateWeeklyReview() {
   const [search, setSearch] = useState(() => params.get("membro") || "");
   const [justified, setJustified] = useState(false);
   const [progress, setProgress] = useState("");
-  const [criterion, setCriterion] = useState("");
+  const [criterion, setCriterion] = useState(() => params.get("criterio") === "zeroDonations" ? "zeroDonations" : "");
   const [donationTarget, setDonationTarget] = useState("");
   const [offlineTarget, setOfflineTarget] = useState("5");
   const [notice, setNotice] = useState("");
