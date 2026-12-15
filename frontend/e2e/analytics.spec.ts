@@ -512,7 +512,7 @@ test("candidaturas mantêm membros acessíveis e simulam referência sem alterar
   const section = page.getByRole("region", { name: "Candidatos a Ancião" });
   const rows = section.locator(".prospect-card");
   await expect(rows).toHaveCount(players.filter(p => p.currentMember && p.role === "member").length);
-  await section.getByText("Refinar a análise e simular referência", {exact:true}).click();
+  await section.getByText("Mais filtros", {exact:true}).click();
   await expect(section.getByLabel("Objetivo de referência (pontos)")).toHaveAttribute("placeholder", "2400");
   await section.getByLabel("Objetivo de referência (pontos)").fill("99999");
   await expect(rows.first()).toContainText("99.999 pontos");
@@ -656,7 +656,7 @@ test("candidaturas mostram cores filtros amostra e acompanhamento manual", async
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toContainText(roster[0].name);
   await expect(rows.last()).toContainText(roster[2].name);
-  await section.getByText("Refinar a análise e simular referência",{exact:true}).click();
+  await section.getByText("Mais filtros",{exact:true}).click();
   await section.getByLabel("Objetivo de referência (pontos)").fill("2400");
   await section.getByLabel("Filtrar sinal de candidatura").selectOption("strong");
   await expect(rows).toHaveCount(1);await expect(rows.first().locator(".prospect-strong")).toBeVisible();
@@ -693,6 +693,7 @@ test("alertas não são candidatos próximos e a pendência específica orienta 
   const cards = section.locator(".prospect-card");
   await expect(cards.first()).toContainText(roster[0].name);
   await expect(cards.last()).toContainText("Revisar alertas");
+  await section.getByText("Mais filtros", {exact:true}).click();
   await section.getByLabel("Filtrar pendência").selectOption("donations");
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText(roster[2].name);

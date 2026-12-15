@@ -66,7 +66,7 @@ function RecommendationList() {
             <input
               type="date"
               value={week || q.data?.week || ""}
-              onChange={(e) => update({ week: mondayOf(e.target.value) })}
+              onChange={(e) => update({ week: mondayOf(e.target.value) || null })}
             />
           </label>
         )}
@@ -121,14 +121,14 @@ function FollowUp({ report }: { report: Report }) {
           <input
             placeholder="Nome ou tag…"
             value={search}
-            onChange={(e) => update({ busca: e.target.value })}
+            onChange={(e) => update({ busca: e.target.value || null })}
           />
         </label>
         <label>
           Situação
           <select
             value={status}
-            onChange={(e) => update({ situacao: e.target.value })}
+            onChange={(e) => update({ situacao: e.target.value || null })}
           >
             <option value="">Todas as situações</option>
             <option value="OBSERVAR">Observar</option>
@@ -139,7 +139,7 @@ function FollowUp({ report }: { report: Report }) {
           Motivo
           <select
             value={reason}
-            onChange={(e) => update({ motivo: e.target.value })}
+            onChange={(e) => update({ motivo: e.target.value || null })}
           >
             <option value="">Todos os motivos</option>
             {Object.entries(reasons).map(([key, label]) => (
@@ -149,7 +149,7 @@ function FollowUp({ report }: { report: Report }) {
             ))}
           </select>
         </label>
-        <button onClick={() => update({ busca: "", situacao: "", motivo: "" })}>
+        <button onClick={() => update({ busca: null, situacao: null, motivo: null })}>
           Limpar filtros
         </button>
       </div>

@@ -1,7 +1,7 @@
 import { warSample } from "../lib/dataContext";
 import { elderAverage, ELDER_AVERAGE_TARGET } from "../lib/elderAverage";
-import { Link, useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useRecommendationFilters } from "../lib/recommendationFilters";
 import { useAdmin } from "../lib/auth";
 import {
   classifyProspect,
@@ -72,17 +72,18 @@ function ProspectList({
   admin?: boolean;
   notes?: ActiveNotes;
 }) {
-  const [params] = useSearchParams();
+  const { params, update } = useRecommendationFilters();
   const savedTarget = ELDER_AVERAGE_TARGET;
-  const [objectiveInput, setObjectiveInput] = useState("");
-  const [toleranceInput, setToleranceInput] = useState("5");
-  const [averageFilter, setAverageFilter] = useState("");
-  const [band, setBand] = useState("");
-  const [sample, setSample] = useState("");
-  const [gap, setGap] = useState("");
-  const [search, setSearch] = useState(() => params.get("membro") || "");
-  const [sort, setSort] = useState("readiness");
-  const [watched, setWatched] = useState(false);
+  const objectiveInput = params.get("referencia") ?? "";
+  const toleranceInput = params.get("tolerancia") ?? "5";
+  const averageFilter = params.get("media") ?? "";
+  const band = params.get("faixa") ?? "";
+  const sample = params.get("amostra") ?? "";
+  const gap = params.get("pendencia") ?? "";
+  const gapState = params.get("evidencia") ?? "";
+  const search = params.get("membro") ?? "";
+  const sort = params.get("ordem") ?? "readiness";
+  const watched = admin && params.get("acompanhados") === "1";
   const objective =
     objectiveInput === "" ? (savedTarget ?? NaN) : Number(objectiveInput);
   const tolerance = toleranceInput.trim() === "" ? NaN : Number(toleranceInput);
@@ -105,17 +106,23 @@ function ProspectList({
     }))
     .sort((a, b) => compareProspects(a, b, sort))
     .map((row, index) => ({ ...row, position: index + 1 }));
-  const players = all.filter(
+  const matching = all.filter(
     ({ p, full, assessment }) =>
       (!averageFilter || elderAverage(p).status === averageFilter) &&
-      (!band || assessment.band === band) &&
       (!sample || (sample === "full" ? full : !full)) &&
-      (!gap ||
-        assessment.criteria.some((c) => c.key === gap && c.state !== "pass")) &&
+      ((!gap && !gapState) ||
+        assessment.criteria.some(
+          (c) =>
+            (!gap || c.key === gap) &&
+            (gapState ? c.state === gapState : c.state !== "pass"),
+        )) &&
       (!watched || watches(p.tag).length > 0) &&
       (p.name + p.tag)
         .toLocaleLowerCase("pt-BR")
         .includes(search.trim().toLocaleLowerCase("pt-BR")),
+  );
+  const players = matching.filter(
+    (row) => !band || row.assessment.band === band,
   );
   const tenureTarget = promotionSetting(report, "promotionTenureDays");
   const observedTenures = all
@@ -124,17 +131,19 @@ function ProspectList({
   const longestObservation = observedTenures.length
     ? Math.max(...observedTenures)
     : null;
-  const reset = () => {
-    setAverageFilter("");
-    setBand("");
-    setSample("");
-    setGap("");
-    setSearch("");
-    setWatched(false);
-    setSort("readiness");
-    setObjectiveInput("");
-    setToleranceInput("5");
-  };
+  const reset = () =>
+    update({
+      referencia: null,
+      tolerancia: null,
+      media: null,
+      faixa: null,
+      amostra: null,
+      pendencia: null,
+      evidencia: null,
+      membro: null,
+      ordem: null,
+      acompanhados: null,
+    });
   return (
     <section
       aria-labelledby="elder-prospects-title"
@@ -171,10 +180,10 @@ function ProspectList({
           className={!band ? "selected" : ""}
           aria-pressed={!band}
           onClick={() => {
-            setBand("");
+            update({ faixa: null });
           }}
         >
-          <strong>{all.length}</strong>Todos os membros
+          <strong>{matching.length}</strong>Todos os membros
         </button>
         {Object.entries(prospectBands).map(([key, label]) => (
           <button
@@ -182,11 +191,11 @@ function ProspectList({
             className={`prospect-${key} ${band === key ? "selected" : ""}`}
             aria-pressed={band === key}
             onClick={() => {
-              setBand(band === key ? "" : key);
+              update({ faixa: band === key ? null : key });
             }}
           >
             <strong>
-              {all.filter((r) => r.assessment.band === key).length}
+              {matching.filter((r) => r.assessment.band === key).length}
             </strong>
             {label}
           </button>
@@ -200,22 +209,9 @@ function ProspectList({
             placeholder="Nome ou tag…"
             value={search}
             onChange={(e) => {
-              setSearch(e.target.value);
+              update({ membro: e.target.value || null });
             }}
           />
-        </label>
-        <label>
-          Média nas últimas 4 guerras
-          <select
-            aria-label="Filtrar média nas últimas 4 guerras"
-            value={averageFilter}
-            onChange={(e) => setAverageFilter(e.target.value)}
-          >
-            <option value="">Todas as médias</option>
-            <option value="meets">Média ≥ 2.400 pontos</option>
-            <option value="below">Média abaixo de 2.400 pontos</option>
-            <option value="unknown">Sem 4 pontuações conhecidas</option>
-          </select>
         </label>
         <label>
           Situação
@@ -223,60 +219,15 @@ function ProspectList({
             aria-label="Filtrar sinal de candidatura"
             value={band}
             onChange={(e) => {
-              setBand(e.target.value);
+              update({ faixa: e.target.value || null });
             }}
           >
             <option value="">Todos os sinais</option>
             {Object.entries(prospectBands).map(([k, v]) => (
               <option key={k} value={k}>
-                {v} ({all.filter((r) => r.assessment.band === k).length})
+                {v} ({matching.filter((r) => r.assessment.band === k).length})
               </option>
             ))}
-          </select>
-        </label>
-        <label>
-          Pendência específica
-          <select
-            aria-label="Filtrar pendência"
-            value={gap}
-            onChange={(e) => {
-              setGap(e.target.value);
-            }}
-          >
-            <option value="">Qualquer critério</option>
-            {[
-              ["sample", "Histórico de guerras"],
-              ["points", "Média recente"],
-              ["participation", "Participação"],
-              ["decks", "Uso de decks"],
-              ["tenure", "Tempo observado"],
-              ["donations", "Doações na semana"],
-              ["alerts", "Alertas registrados"],
-              ["status", "Situação atual"],
-            ].map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Ordenação
-          <select
-            aria-label="Ordenar candidatos"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-            }}
-          >
-            <option value="readiness">Prontidão e critérios atendidos</option>
-            <option value="recentAverage">Maior média recente</option>
-            <option value="standardDeckTargetPercent">
-              Maior uso do padrão de decks
-            </option>
-            <option value="weeklyDonations">Mais doações observadas</option>
-            <option value="observedTenureDays">Mais tempo observado</option>
-            <option value="recentTrendPoints">Maior evolução recente</option>
           </select>
         </label>
       </div>
@@ -288,8 +239,78 @@ function ProspectList({
         </p>
       )}
       <details className="panel prospect-options">
-        <summary>Refinar a análise e simular referência</summary>
+        <summary>Mais filtros</summary>
         <div className="prospect-filters">
+          <label>
+            Média nas últimas 4 guerras
+            <select
+              aria-label="Filtrar média nas últimas 4 guerras"
+              value={averageFilter}
+              onChange={(e) => update({ media: e.target.value || null })}
+            >
+              <option value="">Todas as médias</option>
+              <option value="meets">Média ≥ 2.400 pontos</option>
+              <option value="below">Média abaixo de 2.400 pontos</option>
+              <option value="unknown">Sem 4 pontuações conhecidas</option>
+            </select>
+          </label>
+          <label>
+            Pendência específica
+            <select
+              aria-label="Filtrar pendência"
+              value={gap}
+              onChange={(e) => {
+                update({ pendencia: e.target.value || null });
+              }}
+            >
+              <option value="">Qualquer critério</option>
+              {[
+                ["sample", "Histórico de guerras"],
+                ["points", "Média recente"],
+                ["participation", "Participação"],
+                ["decks", "Uso de decks"],
+                ["tenure", "Tempo observado"],
+                ["donations", "Doações na semana"],
+                ["alerts", "Alertas registrados"],
+                ["status", "Situação atual"],
+              ].map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ordenação
+            <select
+              aria-label="Ordenar candidatos"
+              value={sort}
+              onChange={(e) => {
+                update({ ordem: e.target.value });
+              }}
+            >
+              <option value="readiness">Prontidão e critérios atendidos</option>
+              <option value="recentAverage">Maior média recente</option>
+              <option value="standardDeckTargetPercent">
+                Maior uso do padrão de decks
+              </option>
+              <option value="weeklyDonations">Mais doações observadas</option>
+              <option value="observedTenureDays">Mais tempo observado</option>
+              <option value="recentTrendPoints">Maior evolução recente</option>
+            </select>
+          </label>
+          <label>
+            Tipo de pendência
+            <select
+              value={gapState}
+              onChange={(e) => update({ evidencia: e.target.value || null })}
+            >
+              <option value="">Todos os tipos</option>
+              <option value="pending">Critério abaixo do exigido</option>
+              <option value="unknown">Falta informação para avaliar</option>
+              <option value="blocked">Alerta para revisar</option>
+            </select>
+          </label>
           <label>
             Objetivo de referência (pontos)
             <input
@@ -300,7 +321,7 @@ function ProspectList({
               value={objectiveInput}
               aria-invalid={!valid}
               onChange={(e) => {
-                setObjectiveInput(e.target.value);
+                update({ referencia: e.target.value || null });
               }}
             />
           </label>
@@ -312,7 +333,7 @@ function ProspectList({
               max="20"
               value={toleranceInput}
               onChange={(e) => {
-                setToleranceInput(e.target.value);
+                update({ tolerancia: e.target.value });
               }}
             />
           </label>
@@ -322,7 +343,7 @@ function ProspectList({
               aria-label="Filtrar amostra de candidatura"
               value={sample}
               onChange={(e) => {
-                setSample(e.target.value);
+                update({ amostra: e.target.value || null });
               }}
             >
               <option value="">Todas as amostras</option>
@@ -332,10 +353,11 @@ function ProspectList({
           </label>
         </div>
         <p className="muted">
-          Referência inicial: {format(savedTarget)} pontos para Ancião nas quatro últimas guerras encerradas. Uma simulação abaixo desse valor não reduz a exigência
-          oficial. “Poucas pendências” exige até dois critérios pendentes, média
-          dentro da faixa e nenhum alerta ou dado ausente. A simulação não
-          altera as regras.
+          Referência inicial: {format(savedTarget)} pontos para Ancião nas
+          quatro últimas guerras encerradas. Uma simulação abaixo desse valor
+          não reduz a exigência oficial. “Poucas pendências” exige até dois
+          critérios pendentes, média dentro da faixa e nenhum alerta ou dado
+          ausente. A simulação não altera as regras.
         </p>
       </details>
       <div className="prospect-results">
@@ -350,7 +372,7 @@ function ProspectList({
               checked={watched}
               disabled={!notes}
               onChange={(e) => {
-                setWatched(e.target.checked);
+                update({ acompanhados: e.target.checked ? "1" : null });
               }}
             />
             Somente acompanhados para Ancião
@@ -388,9 +410,14 @@ function ProspectList({
                 </span>
                 <span className="prospect-row-stats">
                   {assessment.passed}/{assessment.criteria.length} critérios ·
-                  Média {format(numeric(p.metrics.recentAverage))}{numeric(p.metrics.recentAverage) !== null && " pts"} · {warSample(p.metrics.recentAverage?.warsConsidered ?? 0)} · Decks{" "}
-                  {format(numeric(p.metrics.standardDeckTargetPercent))}{numeric(p.metrics.standardDeckTargetPercent) !== null && "%"} ·
-                  Doações observadas {format(numeric(p.metrics.weeklyDonations))}
+                  Média {format(numeric(p.metrics.recentAverage))}
+                  {numeric(p.metrics.recentAverage) !== null && " pts"} ·{" "}
+                  {warSample(p.metrics.recentAverage?.warsConsidered ?? 0)} ·
+                  Decks {format(numeric(p.metrics.standardDeckTargetPercent))}
+                  {numeric(p.metrics.standardDeckTargetPercent) !== null &&
+                    "%"}{" "}
+                  · Doações observadas{" "}
+                  {format(numeric(p.metrics.weeklyDonations))}
                 </span>
               </span>
               <span className="prospect-expand" aria-hidden="true">
@@ -424,7 +451,9 @@ function ProspectList({
                 ))}
               </ul>
               <div className="prospect-card-footer">
-                <Link to={`/membros/${encodeURIComponent(p.tag)}`}>
+                <Link
+                  to={`/membros/${encodeURIComponent(p.tag)}?week=${report.week}`}
+                >
                   Abrir perfil e histórico →
                 </Link>
                 <Link to={`/comparar?tags=${encodeURIComponent(p.tag)}`}>
