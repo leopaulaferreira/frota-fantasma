@@ -1,3 +1,4 @@
+import { peakCapture } from "../lib/donationHistory";
 import { warSample } from "../lib/dataContext";
 import { useState, useRef, useId, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -161,6 +162,8 @@ export function MetricView({
       : missing && metric.quality === "UNAVAILABLE"
         ? "Indisponível"
         : format(metric.value);
+  const donationPeak = !missing && metric.period?.basis.startsWith("WEEKLY_PEAK_COUNTER");
+  const capturedAt = donationPeak ? peakCapture(metric) : null;
   const quality = metric.insufficientSample
     ? "Amostra insuficiente"
     : metric.quality === "UNAVAILABLE"
@@ -251,6 +254,11 @@ export function MetricView({
                 {qualityLabels[metric.quality] || metric.quality}
               </span>
             </div>
+            {donationPeak && <section className="callout">
+              <h3>Captura do maior contador</h3>
+              {capturedAt ? <p><strong>{value} doações</strong> · <time dateTime={capturedAt}>{new Date(capturedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</time> (São Paulo)</p>
+                : <p>Horário da captura indisponível na evidência deste resultado.</p>}
+            </section>}
             <section>
               <h3>Como foi calculado</h3>
               <p>{readableReason(metric.reason)}</p>

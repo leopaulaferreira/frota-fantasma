@@ -815,6 +815,7 @@ test("Guardião identifica pico e semana encerrada sem relabelar evidências ant
           to: "2026-10-12T03:00:00Z",
           basis: "WEEKLY_PEAK_COUNTER_America/Sao_Paulo",
         },
+        dataUsed: ["membership:425@2026-10-11T23:12:00Z;source=DIRECT_API:donations=800"],
         incompletePeriod: true,
       });
     }
@@ -825,6 +826,11 @@ test("Guardião identifica pico e semana encerrada sem relabelar evidências ant
   await expect(guardian).toContainText("Maior contador semanal coletado");
   await expect(guardian).toContainText("semana encerrada de 05/10/2026");
   await expect(guardian).toContainText("800");
+  await guardian.getByRole("button", { name: "Consultar dados de Guardião da Frota" }).click();
+  const capture = page.getByRole("dialog").locator("time");
+  await expect(capture).toHaveAttribute("datetime", "2026-10-11T23:12:00Z");
+  await expect(capture).toContainText("20:12:00");
+  await page.getByRole("button", {name: "Fechar explicação"}).click();
   closing = false;
   await page.reload();
   await expect(guardian).toContainText("Doações observadas");
