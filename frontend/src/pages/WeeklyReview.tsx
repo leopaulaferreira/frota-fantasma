@@ -33,6 +33,26 @@ export function WeeklyReview() {
     </>
   );
 }
+const columnLabels = {
+  name: "Jogador", previous: "Última encerrada", older: "Penúltima encerrada",
+  points: "Atual · parcial", decks: "Decks", donations: "Doações", tenure: "Tempo no clã",
+  offline: "Dias offline", group: "Situação", eligibility: "Vínculo", decision: "Andamento",
+  counter: "Contador de doações", olderDonations: "Penúltima semana",
+} as const;
+type ReviewColumn = keyof typeof columnLabels;
+function reviewColumns(criterion: string): ReviewColumn[] {
+  switch (criterion) {
+    case "two": case "twoBelow": case "twoEligible": return ["name","older","previous","eligibility","decision"];
+    case "points": case "zero": case "closedLive": return ["name","previous","points","decks","decision"];
+    case "decks": return ["name","decks","points","decision"];
+    case "zeroDonations": return ["name","olderDonations","donations","decision"];
+    case "donations": return ["name","counter","decision"];
+    case "offline": return ["name","offline","decision"];
+    case "new": return ["name","tenure","decision"];
+    case "reviewed": case "dismissed": case "wait": return ["name","decision","group"];
+    default: return ["name","previous","points","decks","donations","tenure","offline","group"];
+  }
+}
 function PrivateWeeklyReview() {
   const [params] = useSearchParams();
   const [week, setWeek] = useState(() => mondayOf(params.get("week") || ""));
@@ -122,6 +142,7 @@ function PrivateWeeklyReview() {
     notes.data?.notes.filter(
       (n) => n.playerTag === tag && n.status === "ACTIVE",
     ) || [];
+  const columns = reviewColumns(criterion);
   const matchingMembers =
     r?.members
       .filter(
@@ -141,8 +162,12 @@ function PrivateWeeklyReview() {
           switch (sort) {
             case "name":
               return p.name;
-            case "previous":
-              return p.participation?.wars[0]?.points ?? null;
+            case "older": case "previous": {
+              const war = p.participation?.wars[sort === "older" ? 1 : 0];
+              return (criterion === "two" ? war?.decks : war?.points) ?? null;
+            }
+            case "counter": return p.donations ?? null;
+            case "olderDonations": return p.participation?.donationWeeks[2]?.observed ?? null;
             case "points":
               return p.points;
             case "decks":
@@ -385,7 +410,7 @@ function PrivateWeeklyReview() {
                 Critério de revisão
                 <select
                   value={criterion}
-                  onChange={(e) => setCriterion(e.target.value)}
+                  onChange={(e) => { setCriterion(e.target.value); setSort("priority"); setDescending(false); }}
                 >
                   <option value="">Todos os critérios</option>
                   <option value="points">Abaixo da meta de pontos</option>
@@ -488,7 +513,7 @@ function PrivateWeeklyReview() {
               {rows.length} membros nesta seleção · {r.members.length} no elenco
               do recorte · todas as funções incluídas.
             </p>
-            <div className="table-scroll review-table">
+            <div className="table-scroll review-table" data-focused={!!criterion}>
               <table>
                 <caption>
                   Revisão individual · resultados oficiais e captura parcial
@@ -496,16 +521,8 @@ function PrivateWeeklyReview() {
                 </caption>
                 <thead>
                   <tr>
-                    {[
-                      ["name", "Jogador"],
-                      ["previous", "Última encerrada"],
-                      ["points", "Atual · parcial"],
-                      ["decks", "Decks"],
-                      ["donations", "Doações"],
-                      ["tenure", "Tempo no clã"],
-                      ["offline", "Dias offline"],
-                      ["group", "Situação"],
-                    ].map(([key, label]) => (
+                    {columns.map(key => key === "eligibility" || key === "decision" ?
+                      <th scope="col" key={key}>{columnLabels[key]}</th> : (
                       <th
                         key={key}
                         aria-sort={
@@ -522,14 +539,11 @@ function PrivateWeeklyReview() {
                             setDescending(sort === key ? !descending : false);
                           }}
                         >
-                          {label}
+                          {columnLabels[key]}
                           {sort === key ? (descending ? " ↓" : " ↑") : " ↕"}
                         </button>
                       </th>
                     ))}
-                    {["twoBelow", "twoEligible"].includes(criterion) && (
-                      <th>Penúltima encerrada</th>
-                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -549,109 +563,15 @@ function PrivateWeeklyReview() {
                           </button>
                           <small>{p.tag}</small>
                         </td>
-                        <td>
-                          <ReviewValue
-                            value={p.participation?.wars[0]?.points}
-                            unit="pts"
-                          />
-                          <small>
-                            Oficial ·{" "}
-                            {p.participation?.wars[0]
-                              ? date(p.participation.wars[0].publishedAt)
-                              : "Sem histórico"}
-                          </small>
-                        </td>
-                        <td>
-                          <ReviewValue value={p.points} unit="pts" />
-                          <small className="review-live-label">
-                            Captura parcial
-                          </small>
-                        </td>
-                        <td>
-                          <ReviewValue value={p.decksUsed} />
-                          <small>
-                            Anterior:{" "}
-                            {format(p.participation?.wars[0]?.decks ?? null)}
-                          </small>
-                        </td>
-                        <td>
-                          <ReviewValue
-                            value={p.participation?.donationWeeks[1]?.observed}
-                          />
-                          <small>
-                            Semana anterior ·{" "}
-                            {p.participation?.donationWeeks[1]?.complete
-                              ? "cobertura observada"
-                              : "cobertura insuficiente"}
-                          </small>
-                        </td>
-                        <td>
-                          <ReviewValue
-                            value={p.participation?.tenureDays}
-                            unit="dias"
-                          />
-                          <small>
-                            {p.participation?.rejoined
-                              ? "Reingresso"
-                              : p.participation?.newcomer
-                                ? "Novato · " + p.participation.tenureBasis
-                                : p.participation?.tenureBasis}
-                          </small>
-                        </td>
-                        <td>
-                          <span className="review-activity">
-                            {offlineDuration(p.offlineSeconds)}
-                          </span>
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              "review-status " +
-                              (p.participation?.group === "PRIORITY"
-                                ? "warn"
-                                : "")
-                            }
-                          >
-                            {p.participation
-                              ? participationGroups[p.participation.group]
-                              : "Dados insuficientes"}
-                          </span>
-                          <small>
-                            {!decisions.data
-                              ? "Decisão indisponível"
-                              : history(p.tag)[0]
-                                ? decisionLabels[history(p.tag)[0].action]
-                                : "Pendente"}
-                          </small>
-                        </td>
-                        {["twoBelow", "twoEligible"].includes(criterion) && (
-                          <td>
-                            <ReviewValue
-                              value={p.participation?.wars[1]?.points}
-                              unit="pts"
-                            />
-                            <small>
-                              Oficial ·{" "}
-                              {p.participation?.wars[1]
-                                ? date(p.participation.wars[1].publishedAt)
-                                : "Sem registro"}
-                            </small>
-                            <small>
-                              {p.participation?.twoBelow
-                                ? "Vínculo elegível nas duas"
-                                : "Conferir vínculo e disponibilidade; resultados não são faltas confirmadas"}
-                            </small>
-                          </td>
-                        )}
+                        {columns.slice(1).map(column => <td key={column}>
+                          <ReviewEvidence column={column} member={p} decksOnly={criterion === "two"}
+                            decision={!decisions.data ? "Decisão indisponível" : decisionLabels[history(p.tag)[0]?.action] ?? "Pendente"} />
+                        </td>)}
                       </tr>
                       {expanded === p.tag && (
                         <tr id={"review-" + i}>
                           <td
-                            colSpan={
-                              ["twoBelow", "twoEligible"].includes(criterion)
-                                ? 9
-                                : 8
-                            }
+                            colSpan={columns.length}
                           >
                             <ReviewMember
                               player={p}
@@ -696,6 +616,33 @@ function PrivateWeeklyReview() {
     </>
   );
 }
+function ReviewEvidence({column,member:p,decksOnly,decision}:{
+  column:ReviewColumn; member:WeeklyReviewMember; decksOnly:boolean; decision:string;
+}) {
+  const context = p.participation;
+  switch(column) {
+    case "older": case "previous": {
+      const war = context?.wars[column === "older" ? 1 : 0];
+      return <><ReviewValue value={decksOnly ? war?.decks : war?.points} unit={decksOnly ? "decks" : "pts"}/>
+        <small>{war ? "Oficial · " + date(war.publishedAt) : "Sem histórico"}</small></>;
+    }
+    case "points": return <><ReviewValue value={p.points} unit="pts"/><small>Captura parcial</small></>;
+    case "decks": return <><ReviewValue value={p.decksUsed}/><small>Anterior: {format(context?.wars[0]?.decks ?? null)}</small></>;
+    case "olderDonations": case "donations": {
+      const d = context?.donationWeeks[column === "olderDonations" ? 2 : 1];
+      return <><ReviewValue value={d?.observed}/><small>{d ? date(d.week) : "Sem registro"} · {d?.complete ? "cobertura observada" : "cobertura insuficiente"}</small></>;
+    }
+    case "counter": return <><ReviewValue value={p.donations}/><small>Na captura do elenco</small></>;
+    case "tenure": return <><ReviewValue value={context?.tenureDays} unit="dias"/><small>{context?.rejoined ? "Reingresso" : context?.newcomer ? "Novato · " + context.tenureBasis : context?.tenureBasis}</small></>;
+    case "offline": return <span className="review-activity">{offlineDuration(p.offlineSeconds)}</span>;
+    case "eligibility": return (decksOnly ? context?.twoZero : context?.twoBelow)
+      ? "Vínculo elegível nas duas" : "Conferir vínculo e disponibilidade";
+    case "decision": return decision;
+    case "group": return <><span className={"review-status " + (context?.group === "PRIORITY" ? "warn" : "")}>{context ? participationGroups[context.group] : "Dados insuficientes"}</span><small>{decision}</small></>;
+    default: return null;
+  }
+}
+
 function ReviewMember({
   player: p,
   position,

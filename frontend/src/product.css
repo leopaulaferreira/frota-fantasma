@@ -363,3 +363,5 @@ main .war-today details.panel { padding: 0 18px; }
   .season-days button { padding: 10px; }
   .season-reading { align-items: flex-start; }
 }
+
+.review-table[data-focused=true] > table { min-width: 38rem; width: 100%; }
