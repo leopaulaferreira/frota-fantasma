@@ -1,4 +1,5 @@
 import { useRecommendationFilters } from "../lib/recommendationFilters";
+import { twoClosedBelow, type WeeklyReviewReport } from "../lib/weeklyReview";
 import { mondayOf } from "../lib/weeks";
 import { TraditionalAwardSummary } from "../components/TraditionalAwardSummary";
 import { LegendaryAward } from "../components/LegendaryAward";
@@ -7,7 +8,7 @@ import { useAdmin } from "../lib/auth";
 import { AwardCard } from "../components/royale";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   useApi,
@@ -66,7 +67,9 @@ function RecommendationList() {
             <input
               type="date"
               value={week || q.data?.week || ""}
-              onChange={(e) => update({ week: mondayOf(e.target.value) || null })}
+              onChange={(e) =>
+                update({ week: mondayOf(e.target.value) || null })
+              }
             />
           </label>
         )}
@@ -99,6 +102,18 @@ function FollowUp({ report }: { report: Report }) {
   const status = params.get("situacao") || "";
   const reason = params.get("motivo") || "";
   const search = params.get("busca") || "";
+  const reviewPath = "/leadership/weekly-review?week=" + report.week;
+  const review = useQuery({
+    queryKey: [reviewPath],
+    queryFn: () => api<WeeklyReviewReport>(reviewPath),
+    enabled: admin,
+    staleTime: 60000,
+  });
+  const recurring = new Map(
+    (admin ? (review.data?.members ?? []) : [])
+      .filter((member) => twoClosedBelow(member, review.data!.pointsTarget))
+      .map((member) => [member.tag, member.participation!]),
+  );
   const flagged = report.players.filter(
     (p) =>
       p.currentMember &&
@@ -149,7 +164,9 @@ function FollowUp({ report }: { report: Report }) {
             ))}
           </select>
         </label>
-        <button onClick={() => update({ busca: null, situacao: null, motivo: null })}>
+        <button
+          onClick={() => update({ busca: null, situacao: null, motivo: null })}
+        >
           Limpar filtros
         </button>
       </div>
@@ -165,6 +182,15 @@ function FollowUp({ report }: { report: Report }) {
             <p className="recommendation-reason">
               {p.operationalStatus.reason}
             </p>
+            {recurring.has(p.tag) && (
+              <p>
+                Duas guerras oficiais abaixo da meta ·{" "}
+                {recurring.get(p.tag)?.twoBelow
+                  ? "Vínculo elegível nas duas"
+                  : "Conferir vínculo e disponibilidade"}
+                .
+              </p>
+            )}
             <MetricView
               name="Evidências do status"
               compact

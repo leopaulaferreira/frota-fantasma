@@ -997,3 +997,36 @@ test("evolução semanal sincroniza as barras e abre a semana escolhida", async 
   await chart.getByRole("link", {name:"Doações observadas"}).click();
   await expect(page.getByLabel("Filtrar semana de doações")).toHaveValue("2026-10-05");
 });
+
+test("acompanhamento combina motivos e preserva o recorte ao voltar da revisão", async ({page}) => {
+  const member = {...players[0], tag: weeklyReviewReport.members[0].tag, operationalStatus: metric("REVISAR"), followUpReasons:["WAR","ACTIVITY"]};
+  await page.route("**/api/analytics?week=*", r => r.fulfill({json:{...report,players:[member]}}));
+  await page.goto("/recomendacoes?tipo=acompanhamento&week="+report.week);
+  await page.getByRole("combobox",{name:"Situação",exact:true}).selectOption("REVISAR");
+  await page.getByRole("combobox",{name:"Motivo",exact:true}).selectOption("INSUFFICIENT_DATA");
+  await expect(page.locator(".recommendation-row")).toHaveCount(0);
+  await page.getByRole("combobox",{name:"Motivo",exact:true}).selectOption("ACTIVITY");
+  await expect(page.locator(".recommendation-row")).toHaveCount(1);
+  await page.getByRole("combobox",{name:"Motivo",exact:true}).selectOption("WAR");
+  await page.getByRole("link",{name:"Ver na revisão semanal"}).click();
+  expect(new URL(page.url()).searchParams.get("membro")).toBe(member.tag);
+  expect(new URL(page.url()).searchParams.get("week")).toBe(report.week);
+  await page.goBack();
+  await expect(page.getByRole("combobox",{name:"Motivo",exact:true})).toHaveValue("WAR");
+  await expect(page.getByRole("combobox",{name:"Situação",exact:true})).toHaveValue("REVISAR");
+});
+
+test("contadores de candidaturas refletem a busca e o tipo de pendência após recarregar",async ({page})=>{
+  await page.goto("/recomendacoes");
+  const section=page.getByRole("region",{name:"Candidatos a Ancião"});
+  await section.getByLabel("Buscar candidato").fill(players[0].tag);
+  const total=section.getByRole("button",{name:/Todos os membros/});
+  await expect(total.locator("strong")).toHaveText("1");
+  await section.getByText("Mais filtros",{exact:true}).click();
+  await section.getByLabel("Filtrar pendência").selectOption("tenure");
+  await section.getByLabel("Tipo de pendência").selectOption("unknown");
+  await expect(total.locator("strong")).toHaveText("0");
+  await page.reload();
+  await expect(total.locator("strong")).toHaveText("0");
+  await expect(section.getByLabel("Buscar candidato")).toHaveValue(players[0].tag);
+});
