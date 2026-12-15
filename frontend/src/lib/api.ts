@@ -39,6 +39,7 @@ export interface Player {
   participation: Metric;
   historicalContext: Metric;
   operationalStatus: Metric;
+  followUpReasons?: ("WAR" | "ACTIVITY" | "INSUFFICIENT_DATA")[];
   elderCandidate: Metric;
 }
 export interface Report {

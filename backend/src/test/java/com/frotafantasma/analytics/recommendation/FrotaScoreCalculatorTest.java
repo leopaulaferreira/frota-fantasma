@@ -15,7 +15,7 @@ class FrotaScoreCalculatorTest {
         var metrics=new LinkedHashMap<String,Metric<?>>();
         metrics.put("recentAverage",metric(war,insufficient,false)); metrics.put("standardDeckTargetPercent",metric(decks,insufficient,false));
         metrics.put("weeklyDonations",metric(donations,donations==null,incomplete));
-        return new PlayerStats("#P01","P","member",true,metrics,List.of(),List.of(),null,null,null,null);
+        return new PlayerStats("#P01","P","member",true,metrics,List.of(),List.of(),null,null,null,null,List.of());
     }
     ScoreSettings enabled() { return new ScoreSettings(true,45,35,20,3200,200); }
     @Test void pesoZeroNaoAdicionaFontePeriodoOuAmostraAoScore() {

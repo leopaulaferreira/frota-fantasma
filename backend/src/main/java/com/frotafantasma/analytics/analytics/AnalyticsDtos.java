@@ -40,10 +40,13 @@ public final class AnalyticsDtos {
     public record WarStats(Long warId, Integer seasonId, Integer sectionIndex, Instant publishedAt,
                            Metric<Integer> points, Metric<Integer> decksUsed, Metric<String> participation, Metric<Integer> rank) {}
     public record DonationPeriod(LocalDate week, Metric<Long> observedDonations, int snapshots, int detectedResets, Metric<Integer> lastCounter, Instant counterCapturedAt, Metric<Integer> peakCounter) {}
+    public enum FollowUpReason { WAR, ACTIVITY, INSUFFICIENT_DATA }
     public record PlayerStats(String tag, String name, String role, boolean currentMember,
                               Map<String, Metric<?>> metrics, List<WarStats> wars, List<DonationPeriod> donations,
                               Metric<String> participation, Metric<String> historicalContext,
-                              Metric<String> operationalStatus, Metric<Boolean> elderCandidate) {}
+                              Metric<String> operationalStatus, Metric<Boolean> elderCandidate, List<FollowUpReason> followUpReasons) {
+        public PlayerStats { followUpReasons = followUpReasons == null ? List.of() : List.copyOf(followUpReasons); }
+    }
     public record Highlight(String title, String playerTag, Metric<?> result) {}
     public record WeekEvolution(LocalDate week, Map<String, Metric<?>> metrics) {}
     public record Report(Instant generatedAt, LocalDate week, String ruleVersion, AnalyticsProperties rules,

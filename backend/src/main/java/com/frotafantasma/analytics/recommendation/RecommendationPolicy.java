@@ -28,7 +28,7 @@ public final class RecommendationPolicy {
                 candidate=new Metric<>(false,Origin.SNAPSHOT_DERIVED,candidate.quality(),candidate.period(),candidate.warsConsidered(),candidate.insufficientSample(),candidate.incompletePeriod(),used,
                         candidate.reason()+" Candidatura bloqueada por "+previous.size()+" alerta(s) persistido(s) nos últimos "+rules.settings().recentAlertDays()+" dias. Registros e regras originais são preservados.");
             }
-            players.add(new PlayerStats(p.tag(),p.name(),p.role(),p.currentMember(),metrics,p.wars(),p.donations(),p.participation(),p.historicalContext(),p.operationalStatus(),candidate));
+            players.add(new PlayerStats(p.tag(),p.name(),p.role(),p.currentMember(),metrics,p.wars(),p.donations(),p.participation(),p.historicalContext(),p.operationalStatus(),candidate,p.followUpReasons()));
         }
         return new Report(report.generatedAt(),report.week(),com.frotafantasma.analytics.analytics.AnalyticsProperties.VERSION,report.rules(),List.copyOf(players),report.clan(),report.highlights(),report.evolution(),rules);
     }

@@ -75,7 +75,7 @@ public final class AnalyticsEngine {
             metrics.put("weeklyDonations", donations);
             metrics.put("guardianDonations", guardianDonations(p.donations(), donationWeek));
             return new PlayerStats(p.tag(), p.name(), p.role(), p.currentMember(), metrics, p.wars(), p.donations(),
-                    p.participation(), p.historicalContext(), p.operationalStatus(), p.elderCandidate());
+                    p.participation(), p.historicalContext(), p.operationalStatus(), p.elderCandidate(), p.followUpReasons());
         }).toList();
         var orderedWars = wars.stream().filter(w -> w.getPublishedAt().isBefore(report.generatedAt()))
                 .sorted(Comparator.comparing(War::getPublishedAt).reversed().thenComparing(War::getId, Comparator.reverseOrder())).toList();
@@ -186,22 +186,53 @@ public final class AnalyticsEngine {
                 "Participações=" + participated + ", completas no padrão=" + full + ", parciais=" + partial + ", zeros explícitos=" + zero + ", desconhecidas=" + unknown
                         + ". Sem amostra mínima de " + rules.minimumWars() + " não conclui baixa participação. Disponibilidade individual desconhecida.");
         var reasons = new ArrayList<String>();
+        var categories = EnumSet.noneOf(FollowUpReason.class);
         String status = "MANTER";
-        if (insufficient) reasons.add("Histórico recente insuficiente para concluir consistência.");
-        if (!fresh) reasons.add("Snapshot de membros desatualizado ou ausente.");
-        if (!activityValid) reasons.add("Última atividade oficial desconhecida ou inválida.");
-        if (anomaly) reasons.add("Decks oficiais excedem o padrão validado; conferir a fonte antes de concluir consistência.");
-        if (below >= 2) reasons.add(below + " guerras abaixo da meta " + rules.pointsTarget() + ".");
-        if (partial >= 2) reasons.add(partial + " guerras com uso parcial do padrão de decks; elegibilidade individual desconhecida.");
-        if (zero >= 2) reasons.add(zero + " guerras com zero participação explícita; verificar ingresso e contexto antes de agir.");
-        if (fresh && offline != null && offline >= rules.offlineDays()) reasons.add("lastSeen oficial indica " + offline + " dias offline na captura.");
-        else if (fresh && offline != null && offline >= Math.max(1, rules.offlineDays() - 2)) reasons.add("Baixa atividade: lastSeen oficial indica " + offline + " dias offline na captura.");
+        if (insufficient) {
+            categories.add(FollowUpReason.INSUFFICIENT_DATA);
+            reasons.add("Histórico recente insuficiente para concluir consistência.");
+        }
+        if (!fresh) {
+            categories.add(FollowUpReason.INSUFFICIENT_DATA);
+            reasons.add("Snapshot de membros desatualizado ou ausente.");
+        }
+        if (!activityValid) {
+            categories.add(FollowUpReason.INSUFFICIENT_DATA);
+            reasons.add("Última atividade oficial desconhecida ou inválida.");
+        }
+        if (anomaly) {
+            categories.add(FollowUpReason.INSUFFICIENT_DATA);
+            reasons.add("Decks oficiais excedem o padrão validado; conferir a fonte antes de concluir consistência.");
+        }
+        if (below >= 2) {
+            categories.add(FollowUpReason.WAR);
+            reasons.add(below + " guerras abaixo da meta " + rules.pointsTarget() + ".");
+        }
+        if (partial >= 2) {
+            categories.add(FollowUpReason.WAR);
+            reasons.add(partial + " guerras com uso parcial do padrão de decks; elegibilidade individual desconhecida.");
+        }
+        if (zero >= 2) {
+            categories.add(FollowUpReason.WAR);
+            reasons.add(zero + " guerras com zero participação explícita; verificar ingresso e contexto antes de agir.");
+        }
+        if (fresh && offline != null && offline >= rules.offlineDays()) {
+            categories.add(FollowUpReason.ACTIVITY);
+            reasons.add("lastSeen oficial indica " + offline + " dias offline na captura.");
+        }
+        else if (fresh && offline != null && offline >= Math.max(1, rules.offlineDays() - 2)) {
+            categories.add(FollowUpReason.ACTIVITY);
+            reasons.add("Baixa atividade: lastSeen oficial indica " + offline + " dias offline na captura.");
+        }
         if (!reasons.isEmpty()) status = "OBSERVAR";
         // Recurring poor results require sample AND local tenure evidence predating all four windows.
         boolean established = joined != null && !recent.isEmpty()
                 && joined.getObservedAt().isBefore(recent.getLast().getPublishedAt().minus(Duration.ofDays(7)));
         if (fresh && ((offline != null && offline >= rules.offlineDays())
-                || (!insufficient && established && (zero >= 2 || below >= rules.reviewLowWars())))) status = "REVISAR";
+                || (!insufficient && established && (zero >= 2 || below >= rules.reviewLowWars())))) {
+            status = "REVISAR";
+            if (!insufficient && established && below >= rules.reviewLowWars()) categories.add(FollowUpReason.WAR);
+        }
         if (reasons.isEmpty()) reasons.add("Amostra suficiente e participação sem alertas recorrentes nas regras atuais.");
         var decisionEvidence = new ArrayList<>(evidence); decisionEvidence.addAll(memberEvidence); decisionEvidence.addAll(tenureEvidence);
         var decision = metric(active ? status : null, Origin.SNAPSHOT_DERIVED, period, rows.size(), insufficient, incomplete || !fresh,
@@ -240,7 +271,7 @@ public final class AnalyticsEngine {
                 + " Doações são limite inferior; elegibilidade individual não é presumida. Sugestão de Ancião, nunca promoção automática.";
         return new PlayerStats(player.getPlayerTag(), latest == null ? player.getName() : latest.getName(), latest == null ? null : latest.getRole(), active,
                 metrics, history, donationPeriods, participationMetric, contextMetric, decision,
-                metric(candidate, Origin.SNAPSHOT_DERIVED, period, rows.size(), insufficient || pointCount < AnalyticsProperties.ELDER_REQUIRED_WARS || donationValue == null, incomplete || donations.incompletePeriod() || !fresh, promotionEvidence, promotionReason));
+                metric(candidate, Origin.SNAPSHOT_DERIVED, period, rows.size(), insufficient || pointCount < AnalyticsProperties.ELDER_REQUIRED_WARS || donationValue == null, incomplete || donations.incompletePeriod() || !fresh, promotionEvidence, promotionReason), List.copyOf(categories));
     }
 
     private WarStats war(War war, WarParticipant row, WarRanking ranking) {

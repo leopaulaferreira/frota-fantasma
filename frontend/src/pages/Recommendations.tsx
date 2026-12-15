@@ -1,10 +1,12 @@
+import { useRecommendationFilters } from "../lib/recommendationFilters";
+import { mondayOf } from "../lib/weeks";
 import { TraditionalAwardSummary } from "../components/TraditionalAwardSummary";
 import { LegendaryAward } from "../components/LegendaryAward";
 import { ElderProspects } from "../components/ElderProspects";
 import { useAdmin } from "../lib/auth";
 import { AwardCard } from "../components/royale";
 import { useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -30,8 +32,9 @@ export function Recommendations() {
   return id ? <EvaluationDetail id={id} /> : <RecommendationList />;
 }
 function RecommendationList() {
-  const q = useApi<Report>("/analytics", 60000);
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useRecommendationFilters();
+  const week = mondayOf(params.get("week") || "");
+  const q = useApi<Report>("/analytics" + (week ? "?week=" + week : ""), 60000);
   const requested = params.get("tipo");
   const analysis =
     requested === "acompanhamento" || requested === "avaliacoes"
@@ -40,22 +43,33 @@ function RecommendationList() {
   return (
     <>
       <Heading eyebrow="AVALIAÇÃO DOS MEMBROS" title="Recomendações" />
-      <p className="lede">Consulte candidatos a Ancião, membros em acompanhamento e avaliações registradas.</p>
+      <p className="lede">
+        Consulte candidatos a Ancião, membros em acompanhamento e avaliações
+        registradas.
+      </p>
       <div className="toolbar analysis-switcher">
         <label htmlFor="analysis-type">Tipo de análise</label>
         <select
           id="analysis-type"
           value={analysis}
           onChange={(event) => {
-            const next = new URLSearchParams(params);
-            next.set("tipo", event.target.value);
-            setParams(next);
+            update({ tipo: event.target.value });
           }}
         >
           <option value="candidatos">Candidatos a Ancião</option>
           <option value="acompanhamento">Membros para acompanhar</option>
           <option value="avaliacoes">Avaliações registradas</option>
         </select>
+        {analysis !== "avaliacoes" && (
+          <label>
+            Semana da análise
+            <input
+              type="date"
+              value={week || q.data?.week || ""}
+              onChange={(e) => update({ week: mondayOf(e.target.value) })}
+            />
+          </label>
+        )}
       </div>
       {analysis !== "avaliacoes" && (
         <QueryState query={q}>
@@ -64,53 +78,7 @@ function RecommendationList() {
               {analysis === "candidatos" ? (
                 <ElderProspects report={q.data} />
               ) : (
-                <>
-                  <h2>Membros para acompanhar</h2>
-                  <p className="muted">
-                    Membros que precisam de atenção por atividade, participação
-                    nas guerras ou dados insuficientes. Confira os motivos e
-                    converse com o jogador antes de decidir qualquer ação.
-                  </p>
-                  {!q.data.players.some(
-                    (p) =>
-                      p.currentMember &&
-                      ["OBSERVAR", "REVISAR"].includes(
-                        String(p.operationalStatus.value),
-                      ),
-                  ) && (
-                    <p className="muted">
-                      Nenhum membro sinalizado para acompanhamento nesta
-                      análise.
-                    </p>
-                  )}
-                  <ul
-                    className="recommendation-list"
-                    aria-label="Membros para acompanhar"
-                  >
-                    {q.data.players
-                      .filter(
-                        (p) =>
-                          p.currentMember &&
-                          ["OBSERVAR", "REVISAR"].includes(
-                            String(p.operationalStatus.value),
-                          ),
-                      )
-                      .map((p) => (
-                        <li className="recommendation-row" key={p.tag}>
-                          <Person player={p} />
-                          <Badge value={p.operationalStatus.value} />
-                          <p className="recommendation-reason">
-                            {p.operationalStatus.reason}
-                          </p>
-                          <MetricView
-                            name="Evidências do status"
-                            compact
-                            metric={p.operationalStatus}
-                          />
-                        </li>
-                      ))}
-                  </ul>
-                </>
+                <FollowUp report={q.data} />
               )}
             </>
           )}
@@ -120,6 +88,105 @@ function RecommendationList() {
     </>
   );
 }
+const reasons = {
+  WAR: "Guerra",
+  ACTIVITY: "Atividade",
+  INSUFFICIENT_DATA: "Dados insuficientes",
+} as const;
+function FollowUp({ report }: { report: Report }) {
+  const admin = useAdmin();
+  const { params, update } = useRecommendationFilters();
+  const status = params.get("situacao") || "";
+  const reason = params.get("motivo") || "";
+  const search = params.get("busca") || "";
+  const flagged = report.players.filter(
+    (p) =>
+      p.currentMember &&
+      ["OBSERVAR", "REVISAR"].includes(String(p.operationalStatus.value)),
+  );
+  const rows = flagged.filter(
+    (p) =>
+      (!status || p.operationalStatus.value === status) &&
+      (!reason || p.followUpReasons?.some((key) => key === reason)) &&
+      (p.name + p.tag)
+        .toLocaleLowerCase("pt-BR")
+        .includes(search.trim().toLocaleLowerCase("pt-BR")),
+  );
+  return (
+    <section>
+      <h2>Membros para acompanhar</h2>
+      <div className="toolbar">
+        <label>
+          Buscar membro
+          <input
+            placeholder="Nome ou tag…"
+            value={search}
+            onChange={(e) => update({ busca: e.target.value })}
+          />
+        </label>
+        <label>
+          Situação
+          <select
+            value={status}
+            onChange={(e) => update({ situacao: e.target.value })}
+          >
+            <option value="">Todas as situações</option>
+            <option value="OBSERVAR">Observar</option>
+            <option value="REVISAR">Revisar</option>
+          </select>
+        </label>
+        <label>
+          Motivo
+          <select
+            value={reason}
+            onChange={(e) => update({ motivo: e.target.value })}
+          >
+            <option value="">Todos os motivos</option>
+            {Object.entries(reasons).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => update({ busca: "", situacao: "", motivo: "" })}>
+          Limpar filtros
+        </button>
+      </div>
+      <p role="status">
+        {rows.length} de {flagged.length} membros sinalizados
+      </p>
+      {!rows.length && <p>Nenhum membro nesta seleção.</p>}
+      <ul className="recommendation-list" aria-label="Membros para acompanhar">
+        {rows.map((p) => (
+          <li className="recommendation-row" key={p.tag}>
+            <Person player={p} week={report.week} />
+            <Badge value={p.operationalStatus.value} />
+            <p className="recommendation-reason">
+              {p.operationalStatus.reason}
+            </p>
+            <MetricView
+              name="Evidências do status"
+              compact
+              metric={p.operationalStatus}
+            />
+            {admin && (
+              <Link
+                to={
+                  "/expulsoes?" +
+                  new URLSearchParams({ week: report.week, membro: p.tag })
+                }
+              >
+                Ver na revisão semanal →
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RegisteredEvaluations() {
   const admin = useAdmin();
   const client = useQueryClient();
