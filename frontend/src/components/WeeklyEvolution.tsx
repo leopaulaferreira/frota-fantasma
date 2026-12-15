@@ -12,7 +12,7 @@ const charts = [
 export function WeeklyEvolution({ report }: { report: Report }) {
   const navigate = useNavigate();
   function destination(key: string, week: string) {
-    if (key === "observedDonations") return `/doacoes?week=${week}&ex=1&mode=observed`;
+    if (key === "observedDonations") return `/membros/doacoes?week=${week}&ex=1&mode=observed`;
     return `/comparativo?week=${week}`;
   }
   const [mobileMetric, setMobileMetric] = useState<string>("averagePoints");

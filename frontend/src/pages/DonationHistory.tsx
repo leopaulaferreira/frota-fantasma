@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useApi, date, dateTime, format, num, type Report } from "../lib/api";
-import { donationWeeks, observedWindow } from "../lib/donationHistory";
+import { donationWeeks, observedWindow, regularityWeeks, donationRegularity } from "../lib/donationHistory";
 import {
   Heading,
   QueryState,
@@ -10,7 +10,7 @@ import {
   MetricView,
   Empty,
 } from "../components/ui";
-import { shiftWeek } from "../lib/weeks";
+import { MemberNavigation } from "../components/MemberNavigation";
 
 export function DonationHistory() {
   const query = useApi<Report>("/analytics", 60000);
@@ -28,6 +28,8 @@ export function DonationHistory() {
       : report?.week || "";
   const visibleWeeks =
     selectedWeek === "all" ? weeks : selectedWeek ? [selectedWeek] : [];
+  const referenceWeek = selectedWeek === "all" ? report?.week : selectedWeek;
+  const completedWeeks = referenceWeek ? regularityWeeks(referenceWeek) : [];
   const selectWeek = (week: string) => {
     const next = new URLSearchParams(params);
     next.set("week", week);
@@ -59,35 +61,16 @@ export function DonationHistory() {
     });
   return (
     <>
-      <Heading eyebrow="HISTÓRICO SEMANAL" title="Doações">
-        <Link className="button" to="/membros">
-          Voltar aos membros →
-        </Link>
-      </Heading>
-      <p className="lede">
-        Os números são salvos nas coletas do clã e continuam disponíveis depois
-        que o jogo reinicia o contador.
-      </p>
+      <Heading eyebrow="MEMBROS" title="Doações" />
+      <MemberNavigation week={selectedWeek} />
       <QueryState query={query}>
         {report && (
           <>
-            <div className="callout">
-              <strong>
-                Semana atual + 5 anteriores · desde {date(weeks[0])}
-              </strong>
-              <p>
-                Na semana de {date(shiftWeek(report.week, 1))}, a semana de{" "}
-                {date(weeks[0])} sai deste painel e uma nova entra. O acumulado
-                é recalculado com essa janela. O histórico completo permanece
-                nas consultas por data.
-              </p>
-              <small>
-                Calendário:{" "}
-                {String(report.recommendationRules.settings.analytics.timezone)}{" "}
-                · Consulta de {dateTime(report.generatedAt)}. A coleta
-                automática depende do sistema ligado.
-              </small>
+            <div className="section-head">
+              <h2>Regularidade e histórico</h2>
             </div>
+            <p className="muted">A regularidade considera as quatro semanas anteriores à semana de {date(referenceWeek)}.
+              Cada valor mostra o ganho observado entre coletas. Um zero indica que as leituras disponíveis não registraram aumento.</p>
             <div className="toolbar">
               <label>
                 Semana
@@ -153,6 +136,7 @@ export function DonationHistory() {
               <Table
                 headers={[
                   "Membro",
+                  "Regularidade · 4 semanas",
                   ...visibleWeeks.map(
                     (w) => date(w) + (w === report.week ? " · atual" : ""),
                   ),
@@ -161,11 +145,24 @@ export function DonationHistory() {
                     : "Doações observadas no período",
                 ]}
               >
-                {rows.map(({ p, total, knownWeeks }) => (
+                {rows.map(({ p, total, knownWeeks }) => {
+                  const regularity = donationRegularity(p, completedWeeks);
+                  return (
                   <tr key={p.tag}>
                     <td>
                       <Person player={p} />
                       {!p.currentMember && <small>Ex-membro</small>}
+                    </td>
+                    <td className="donation-regularity">
+                      <strong>{regularity.observed ? `Com doação em ${regularity.positive} de ${regularity.observed} ${regularity.observed === 1 ? "semana observada" : "semanas observadas"}` : "Sem dados"}</strong>
+                      <div className="donation-readings">
+                        {completedWeeks.map((week, index) => (
+                          <span key={week} data-positive={(regularity.values[index] ?? 0) > 0}>
+                            <small>{date(week).slice(0, 5)}</small>
+                            {regularity.values[index] === null ? "Sem dados" : format(regularity.values[index])}
+                          </span>
+                        ))}
+                      </div>
                     </td>
                     {visibleWeeks.map((week) => {
                       const period = p.donations.find((d) => d.week === week);
@@ -214,7 +211,8 @@ export function DonationHistory() {
                       </small>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </Table>
             </div>
             {!rows.length && (

@@ -395,3 +395,11 @@ main .weekly-review-head {
   .weekly-review-page .prospect-summary { grid-template-columns: 1fr; gap: 4px; }
   .review-week-controls > label { width: 100%; }
 }
+
+.member-navigation { display: flex; gap: 14px; margin: 12px 0; border-bottom: 1px solid var(--border); }
+.member-navigation a { padding: 8px 3px; color: var(--text-secondary); }
+.member-navigation a[aria-current=page] { color: var(--text-primary); border-bottom: 2px solid var(--state-success); }
+.donation-regularity strong { font-size: .83rem; }
+.donation-readings { display: grid; grid-template-columns: repeat(4,minmax(3.4rem,1fr)); gap: 4px; margin-top: 6px; }
+.donation-readings span { display: grid; gap: 2px; padding: 4px; text-align: center; border-radius: 4px; background: var(--surface-panel); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.donation-readings span[data-positive=true] { background: #203e3c; color: #9ae2d1; }

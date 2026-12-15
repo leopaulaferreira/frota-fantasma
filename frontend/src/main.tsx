@@ -28,7 +28,6 @@ import {
   RefreshCw,
   Activity,
   ClipboardCheck,
-  Gift,
 } from "lucide-react";
 import { DonationHistory } from "./pages/DonationHistory";
 import { WeeklyReview } from "./pages/WeeklyReview";
@@ -57,7 +56,6 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
     items: [
       ["/", "Visão geral", LayoutDashboard],
       ["/membros", "Membros", Users],
-      ["/doacoes", "Doações", Gift],
       ["/guerras", "Guerras", Swords],
       ["/guerra-da-temporada", "Guerra da temporada", Activity],
       ["/recomendacoes", "Recomendações", ClipboardList],
@@ -82,7 +80,7 @@ const navGroups: readonly { label: string; items: readonly NavEntry[] }[] = [
 ];
 const nav = navGroups.flatMap(group => group.items);
 function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const section = nav.find(([path]) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))?.[1] ?? (pathname === "/comparar" ? "Comparar jogadores" : "Painel do clã");
   const admin = useAdmin();
   const logout = useMutation({
@@ -187,7 +185,8 @@ function App() {
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/membros" element={<Members />} />
-            <Route path="/doacoes" element={<DonationHistory />} />
+            <Route path="/membros/doacoes" element={<DonationHistory />} />
+            <Route path="/doacoes" element={<Navigate replace to={"/membros/doacoes" + search} />} />
             <Route path="/membros/:tag" element={<PlayerProfile />} />
             <Route path="/guerras" element={<Wars />} />
             <Route path="/guerra-de-hoje" element={<Navigate to="/guerra-da-temporada" replace />} />

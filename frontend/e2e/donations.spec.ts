@@ -53,11 +53,12 @@ test("six saved counters survive reset, expire from the window and open evidence
       .locator('option[value="weeklyDonations"]'),
   ).toHaveText("Doações");
   await page.getByLabel("Ordenar membros").selectOption("weeklyDonations");
-  await expect(page).toHaveURL(/\/doacoes/);
+  await expect(page).toHaveURL(/\/membros\/doacoes/);
   await expect(
     page.getByRole("heading", { name: "Doações", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByRole("columnheader")).toHaveCount(4);
+  await expect(page.getByText("Com doação em 1 de 1 semana observada")).toBeVisible();
   await page.getByLabel("Filtrar semana de doações").selectOption("2026-10-19");
   await expect(page).toHaveURL(/week=2026-10-19/);
   await expect(page.locator("tbody")).toContainText("800");
@@ -67,7 +68,7 @@ test("six saved counters survive reset, expire from the window and open evidence
     "2026-10-19",
   );
   await page.getByLabel("Filtrar semana de doações").selectOption("all");
-  await expect(page.getByRole("columnheader")).toHaveCount(8);
+  await expect(page.getByRole("columnheader")).toHaveCount(9);
   await expect(
     page.getByRole("columnheader", { name: "21/09/2026" }),
   ).toBeVisible();

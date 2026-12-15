@@ -17,3 +17,16 @@ export function observedWindow(player: Player, weeks: string[]) {
     knownWeeks: values.length,
   };
 }
+
+export function regularityWeeks(referenceWeek: string) {
+  return [-4, -3, -2, -1].map(offset => shiftWeek(referenceWeek, offset));
+}
+
+export function donationRegularity(player: Player, weeks: string[]) {
+  const values = weeks.map(week => num(player.donations.find(d => d.week === week)?.observedDonations));
+  return {
+    values,
+    observed: values.filter(value => value !== null).length,
+    positive: values.filter(value => value !== null && value > 0).length,
+  };
+}

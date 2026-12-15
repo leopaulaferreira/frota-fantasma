@@ -1,3 +1,4 @@
+import { MemberNavigation } from "../components/MemberNavigation";
 import { PlayerReview } from "../components/PlayerReview";
 import { mondayOf, shiftWeek } from "../lib/weeks";
 import { useAdmin } from "../lib/auth";
@@ -67,6 +68,7 @@ export function Members() {
   return (
     <>
       <Heading eyebrow="MEMBROS" title="Membros do clã" />
+      <MemberNavigation week={week} />
       <p className="lede">
         Consulte pontos, participação e doações. Filtre por cargo ou situação
         e abra o perfil para ver o histórico do membro.
@@ -74,7 +76,6 @@ export function Members() {
       {q.data && <section className="page-pulse" aria-label="Resumo dos membros">
         <div className="section-head">
           <h2>Resumo dos membros</h2>
-          <Link to="/doacoes">Histórico de doações →</Link>
         </div>
         <p className="muted">Indicadores do clã na semana consultada, antes dos filtros da lista.</p>
         <Metrics metrics={q.data.clan} keys={["currentMembers", "averageRecentPoints", "participationPercent", "observedWeeklyDonations"]} />
@@ -164,7 +165,7 @@ export function Members() {
               if (former) destination.set("ex", "1");
               if (week) destination.set("week", week);
               navigate(
-                "/doacoes" +
+                "/membros/doacoes" +
                   (destination.size ? "?" + destination.toString() : ""),
               );
             } else setSort(e.target.value);
@@ -651,7 +652,7 @@ export function Donations({ player: p }: { player: Player }) {
   return (
     <>
       <h2>Doações por período</h2>
-      <Link to={"/doacoes?membro=" + encodeURIComponent(p.tag)}>
+      <Link to={"/membros/doacoes?membro=" + encodeURIComponent(p.tag)}>
         Consultar últimas 6 semanas →
       </Link>
       <p className="lede">
