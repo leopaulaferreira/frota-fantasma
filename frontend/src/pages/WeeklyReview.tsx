@@ -33,6 +33,42 @@ export function WeeklyReview() {
     </>
   );
 }
+const criterionGroups = [
+  {
+    label: "Guerras encerradas",
+    options: [
+      ["twoBelow", "Duas guerras abaixo da meta"],
+      ["twoEligible", "Duas encerradas · vínculo elegível"],
+      ["two", "Duas guerras com zero ataques"],
+    ],
+  },
+  {
+    label: "Corrida do recorte",
+    options: [
+      ["points", "Abaixo da meta de pontos"],
+      ["zero", "Zero pontos"],
+      ["decks", "Nenhum deck usado nesta semana"],
+      ["closedLive", "Encerrada + atual abaixo · prévia"],
+    ],
+  },
+  {
+    label: "Atividade, vínculo e doações",
+    options: [
+      ["offline", "Dias offline acima do limite"],
+      ["new", "Novatos (menos de 14 dias observados)"],
+      ["donations", "Doações abaixo da meta"],
+      ["zeroDonations", "Zero doações nas últimas duas semanas completas"],
+    ],
+  },
+  {
+    label: "Decisões da liderança",
+    options: [
+      ["wait", "Aguardando justificativa"],
+      ["reviewed", "Revisados"],
+      ["dismissed", "Dispensados"],
+    ],
+  },
+];
 const columnLabels = {
   name: "Jogador", previous: "Última encerrada", older: "Penúltima encerrada",
   points: "Atual · parcial", decks: "Decks", donations: "Doações", tenure: "Tempo no clã",
@@ -142,6 +178,18 @@ function PrivateWeeklyReview() {
     notes.data?.notes.filter(
       (n) => n.playerTag === tag && n.status === "ACTIVE",
     ) || [];
+  function changeCriterion(value: string) {
+    setCriterion(value);
+    setSort("priority");
+    setDescending(false);
+  }
+  const activeFilters = [
+    {key:"search", label:search.trim(), clear:()=>setSearch("")},
+    {key:"progress", label:progress === "pending" ? "Pendentes" : progress === "done" ? "Avaliados" : "", clear:()=>setProgress("")},
+    {key:"group", label:participationGroups[filter as keyof typeof participationGroups], clear:()=>setFilter("")},
+    {key:"criterion", label:criterionGroups.flatMap(g=>g.options).find(([key])=>key===criterion)?.[1], clear:()=>changeCriterion("")},
+    {key:"notes", label:justified ? "Com justificativa vigente" : "", clear:()=>setJustified(false)},
+  ].filter(item=>item.label);
   const columns = reviewColumns(criterion);
   const matchingMembers =
     r?.members
@@ -325,7 +373,25 @@ function PrivateWeeklyReview() {
                 </button>
               ))}
             </div>
-            <div className="toolbar" aria-label="Andamento das avaliações">
+            {decisions.error && (
+              <p role="alert" className="error">
+                Não foi possível carregar as decisões.{" "}
+                <button onClick={() => decisions.refetch()}>
+                  Recarregar decisões
+                </button>
+              </p>
+            )}
+            {notice && <p role="status">{notice}</p>}
+            <section className="review-filterbar panel" aria-label="Filtros da revisão">
+              <div className="review-filter-main">
+                <label>Buscar membro
+              <input
+                aria-label="Buscar na revisão"
+                placeholder="Nome ou tag…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+                </label>
               <label>
                 Andamento
                 <select
@@ -339,102 +405,16 @@ function PrivateWeeklyReview() {
                   <option value="done">Avaliados</option>
                 </select>
               </label>
-              {decisions.data ? (
-                <span>
-                  {
-                    r.members.filter((p) => decisionPending(history(p.tag)[0]))
-                      .length
-                  }{" "}
-                  pendentes ·{" "}
-                  {
-                    r.members.filter((p) => !decisionPending(history(p.tag)[0]))
-                      .length
-                  }{" "}
-                  avaliados no elenco da semana
-                </span>
-              ) : (
-                <span>Andamento indisponível até carregar as decisões.</span>
-              )}
-            </div>
-            {decisions.error && (
-              <p role="alert" className="error">
-                Não foi possível carregar as decisões.{" "}
-                <button onClick={() => decisions.refetch()}>
-                  Recarregar decisões
-                </button>
-              </p>
-            )}
-            {notice && <p role="status">{notice}</p>}
-            <div className="toolbar">
-              <input
-                aria-label="Buscar na revisão"
-                placeholder="Nome ou tag…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <select
-                aria-label="Filtrar revisão"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="">Todos os membros do recorte</option>
-                {Object.entries(participationGroups).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={justified}
-                  disabled={!notes.data}
-                  onChange={(e) => setJustified(e.target.checked)}
-                />
-                Com justificativa vigente
-              </label>
-              <button
-                onClick={() => {
-                  setCriterion("");
-                  setSearch("");
-                  setFilter("");
-                  setJustified(false);
-                  setProgress("");
-                }}
-              >
-                Mostrar todos
-              </button>
-            </div>
-            <div className="toolbar" aria-label="Filtros por regra">
               <label>
                 Critério de revisão
                 <select
                   value={criterion}
-                  onChange={(e) => { setCriterion(e.target.value); setSort("priority"); setDescending(false); }}
+                  onChange={(e) => changeCriterion(e.target.value)}
                 >
                   <option value="">Todos os critérios</option>
-                  <option value="points">Abaixo da meta de pontos</option>
-                  <option value="zero">Zero pontos</option>
-                  <option value="decks">Nenhum deck usado nesta semana</option>
-                  <option value="twoBelow">Duas guerras abaixo da meta</option>
-                  <option value="twoEligible">
-                    Duas encerradas · vínculo elegível
-                  </option>
-                  <option value="closedLive">
-                    Encerrada + atual abaixo · prévia
-                  </option>
-                  <option value="two">Duas guerras com zero ataques</option>
-                  <option value="zeroDonations">
-                    Zero doações nas últimas duas semanas completas
-                  </option>
-                  <option value="new">
-                    Novatos (menos de 14 dias observados)
-                  </option>
-                  <option value="wait">Aguardando justificativa</option>
-                  <option value="reviewed">Revisados</option>
-                  <option value="dismissed">Dispensados</option>
-                  <option value="offline">Dias offline acima do limite</option>
-                  <option value="donations">Doações abaixo da meta</option>
+                  {criterionGroups.map(group => <optgroup key={group.label} label={group.label}>
+                    {group.options.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+                  </optgroup>)}
                 </select>
               </label>
               {criterion === "offline" && (
@@ -462,7 +442,45 @@ function PrivateWeeklyReview() {
                   />
                 </label>
               )}
-            </div>
+              </div>
+              <div className="review-filter-extra">
+              <select
+                aria-label="Filtrar revisão"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="">Todos os membros do recorte</option>
+                {Object.entries(participationGroups).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={justified}
+                  disabled={!notes.data}
+                  onChange={(e) => setJustified(e.target.checked)}
+                />
+                Com justificativa vigente
+              </label>
+              <button
+                onClick={() => {
+                  changeCriterion("");
+                  setSearch("");
+                  setFilter("");
+                  setJustified(false);
+                  setProgress("");
+                }}
+              >
+                Mostrar todos
+              </button>
+              </div>
+              {activeFilters.length > 0 && <div className="review-active" aria-label="Filtros ativos">
+                {activeFilters.map(item => <button key={item.key} aria-label={`Remover filtro: ${item.label}`} onClick={item.clear}>{item.label} ×</button>)}
+              </div>}
+            </section>
             {((!r.membersFresh && ["offline", "donations"].includes(criterion)) ||
               ((!r.membersFresh || !r.riverFresh) && ["points", "zero", "decks", "closedLive"].includes(criterion))) && (
               <p className="callout" role="status">
@@ -511,7 +529,24 @@ function PrivateWeeklyReview() {
             )}
             <p role="status">
               {rows.length} membros nesta seleção · {r.members.length} no elenco
-              do recorte · todas as funções incluídas.
+              do recorte.
+              {decisions.data ? (
+                <span>
+                  {
+                    r.members.filter((p) => decisionPending(history(p.tag)[0]))
+                      .length
+                  }{" "}
+                  pendentes ·{" "}
+                  {
+                    r.members.filter((p) => !decisionPending(history(p.tag)[0]))
+                      .length
+                  }{" "}
+                  avaliados no elenco da semana
+                </span>
+              ) : (
+                <span>Andamento indisponível até carregar as decisões.</span>
+              )}
+
             </p>
             <div className="table-scroll review-table" data-focused={!!criterion}>
               <table>

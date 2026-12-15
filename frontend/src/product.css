@@ -365,3 +365,11 @@ main .war-today details.panel { padding: 0 18px; }
 }
 
 .review-table[data-focused=true] > table { min-width: 38rem; width: 100%; }
+main .review-filterbar { display: grid; gap: 12px; padding: 16px 18px; margin-block: 12px; }
+.review-filter-main,.review-filter-extra,.review-active { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+.review-filter-main > label { display: grid; flex: 1 1 11rem; gap: 5px; min-width: 0; }
+.review-filter-main :is(select,input) { width: 100%; min-width: 0; }
+.review-filter-extra { align-items: center; }
+.review-filter-extra > button { margin-inline-start: auto; }
+.review-active { border-top: 1px solid var(--border); padding-top: 10px; }
+.review-active button { border-radius: 2rem; background: #1e3d40; color: #a8e6d6; padding: 4px 10px; font-size: .78rem; }

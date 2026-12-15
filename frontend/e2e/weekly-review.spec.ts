@@ -208,6 +208,9 @@ test("combina grupo e critério e consulta a segunda-feira da data escolhida", a
   await expect(rows(page)).toContainText("Viagem avisada");
   const group = page.getByRole("button", { name: "1 Acompanhar" });
   await expect(group).toHaveAttribute("aria-pressed","true");
-  await group.click();
+  await page.getByRole("button", { name: "Remover filtro: Acompanhar" }).click();
   await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByLabel("Critério de revisão")).toHaveValue("twoBelow");
+  await page.getByRole("button", { name: "Remover filtro: Duas guerras abaixo da meta" }).click();
+  await expect(rows(page)).toHaveCount(4);
 });
