@@ -245,53 +245,48 @@ function PrivateWeeklyReview() {
         );
       });
   return (
-    <>
-      <Heading eyebrow="AVALIAÇÃO DOS MEMBROS" title="Revisão semanal">
-        <Link className="button" to="/operacoes">
-          Ver coletas →
-        </Link>
-      </Heading>
-      <p className="lede">
-        Revise a participação com resultados oficiais, captura da corrida,
-        doações, vínculo com o clã e atividade. Selecione um critério para
-        identificar reincidência ou sinais recentes. A decisão é sua, após
-        conferir o contexto e as justificativas de cada membro.
-      </p>
-      <div className="toolbar">
-        <label>
-          Semana da revisão (segunda-feira)
-          <input
-            type="date"
-            aria-label="Semana da revisão"
-            value={week || r?.week || ""}
-            onChange={(e) => {
+    <div className="weekly-review-page">
+      <header className="weekly-review-head panel">
+        <div className="review-heading">
+          <h1>Revisão semanal</h1>
+          <Link to="/operacoes">Ver coletas →</Link>
+        </div>
+        <div className="review-week-controls">
+          <label>
+            Semana da revisão (segunda-feira)
+            <input
+              type="date"
+              aria-label="Semana da revisão"
+              value={week || r?.week || ""}
+              onChange={(e) => {
+                setNotice("");
+                setProgress("");
+                setWeek(mondayOf(e.target.value));
+                setFilter("");
+              }}
+            />
+          </label>
+          <button
+            onClick={() => {
               setNotice("");
               setProgress("");
-              setWeek(mondayOf(e.target.value));
+              setWeek("");
               setFilter("");
             }}
-          />
-        </label>
-        <button
-          onClick={() => {
-            setNotice("");
-            setProgress("");
-            setWeek("");
-            setFilter("");
-          }}
-        >
-          Revisão mais recente
-        </button>
-        <button
-          onClick={() => {
-            q.refetch();
-            notes.refetch();
-            decisions.refetch();
-          }}
-        >
-          Recarregar lista
-        </button>
-      </div>
+          >
+            Revisão mais recente
+          </button>
+          <button
+            onClick={() => {
+              q.refetch();
+              notes.refetch();
+              decisions.refetch();
+            }}
+          >
+            Recarregar lista
+          </button>
+        </div>
+      </header>
       <QueryState query={q}>
         {r && (
           <>
@@ -302,14 +297,28 @@ function PrivateWeeklyReview() {
                   : "Recorte de domingo às 22h"}{" "}
                 · semana de {date(r.week)}
               </strong>
-              <p>
-                Horário de revisão: {saoPauloTime(r.deadline)} · São Paulo.{" "}
-                {r.phase === "LIVE"
-                  ? "Os pontos ainda podem aumentar até esse horário."
-                  : "A lista usa somente capturas feitas até esse horário; atualizações posteriores pertencem ao acompanhamento seguinte."}
-              </p>
+              <div className="review-source-times">
+                <span>
+                  Elenco <b>{saoPauloTime(r.membersCapturedAt)}</b>
+                </span>
+                <span>
+                  Corrida <b>{saoPauloTime(r.riverCapturedAt)}</b>
+                </span>
+                <small>Horários de São Paulo</small>
+              </div>
               <details className="review-help">
                 <summary>Como funciona a revisão</summary>
+                <p>
+                  Horário de revisão: {saoPauloTime(r.deadline)} (SP).{" "}
+                  {r.phase === "LIVE"
+                    ? "Os pontos ainda podem aumentar até esse horário."
+                    : "Este recorte usa as capturas feitas até esse horário."}
+                </p>
+                <p>
+                  Elenco, atividade e doações ·{" "}
+                  {collectionAge(r.membersCapturedAt, r.cutoff)}. Corrida,
+                  pontos e decks · {collectionAge(r.riverCapturedAt, r.cutoff)}.
+                </p>
                 <p>
                   Coletas reforçadas a cada 5 minutos no domingo, das 18h às
                   21h55, e uma tentativa às 21h59. O sistema precisa estar
@@ -339,19 +348,18 @@ function PrivateWeeklyReview() {
             )}
             {(!r.membersFresh || !r.riverFresh || !r.rosterComplete) && (
               <p role="alert" className="error">
-                Há fontes ausentes, incompletas ou sem coleta válida na última
-                hora do recorte. Confira os dados antes de tomar uma decisão.
-                Registros ausentes não são tratados como zero.
+                {[
+                  !r.rosterComplete && "Elenco incompleto.",
+                  !r.membersFresh &&
+                    "Elenco sem coleta válida na última hora do recorte.",
+                  !r.riverFresh &&
+                    "Corrida sem coleta válida na última hora do recorte.",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}{" "}
+                Dados ausentes ficam sem pontuação.
               </p>
             )}
-            <div className="review-sources">
-              <span>
-                Elenco, atividade e contador de doações: <b>{saoPauloTime(r.membersCapturedAt)}</b> · {collectionAge(r.membersCapturedAt, r.cutoff)}
-              </span>
-              <span>
-                Corrida da semana (pontos e decks): <b>{saoPauloTime(r.riverCapturedAt)}</b> · {collectionAge(r.riverCapturedAt, r.cutoff)}
-              </span>
-            </div>
             <div
               className="prospect-summary"
               aria-label="Resumo da revisão semanal"
@@ -529,7 +537,7 @@ function PrivateWeeklyReview() {
             )}
             <p role="status">
               {rows.length} membros nesta seleção · {r.members.length} no elenco
-              do recorte.
+              do recorte.{" "}
               {decisions.data ? (
                 <span>
                   {
@@ -648,7 +656,7 @@ function PrivateWeeklyReview() {
           </>
         )}
       </QueryState>
-    </>
+    </div>
   );
 }
 function ReviewEvidence({column,member:p,decksOnly,decision}:{
