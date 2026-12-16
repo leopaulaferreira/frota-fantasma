@@ -1,3 +1,4 @@
+import { MemberWarChart } from "../components/MemberWarChart";
 import { MemberNavigation } from "../components/MemberNavigation";
 import { PlayerReview } from "../components/PlayerReview";
 import { mondayOf, shiftWeek } from "../lib/weeks";
@@ -577,45 +578,7 @@ export function WarHistory({ player: p }: { player: Player }) {
         <Empty />
       ) : (
         <>
-          <div
-            className="spark-bars"
-            aria-label="Evolução da pontuação por guerra"
-          >
-            {[...p.wars].reverse().map((w) => (
-              <Link
-                key={w.warId}
-                title={
-                  date(w.publishedAt) +
-                  ": " +
-                  format(w.points.value) +
-                  " pontos"
-                }
-                to={"/guerras/" + w.warId}
-              >
-                <span
-                  className={num(w.points) === null ? "unknown-bar" : ""}
-                  style={{
-                    height:
-                      (num(w.points) === null
-                        ? 4
-                        : Math.max(
-                            4,
-                            (100 * (num(w.points) || 0)) /
-                              Math.max(
-                                1,
-                                ...p.wars.map((x) => num(x.points) || 0),
-                              ),
-                          )) + "%",
-                  }}
-                />
-                <small>{w.sectionIndex}</small>
-              </Link>
-            ))}
-          </div>
-          <p className="muted chart-note">
-            Barras: pontuação observada. Contorno tracejado: registro
-            desconhecido. Valores e evidências na tabela abaixo.
-          </p>
+          <MemberWarChart wars={p.wars} />
           <Table
             headers={[
               "Guerra / publicação",

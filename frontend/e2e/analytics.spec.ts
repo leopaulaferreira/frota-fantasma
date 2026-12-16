@@ -1037,3 +1037,17 @@ test("contadores de candidaturas refletem a busca e o tipo de pendência após r
   await expect(total.locator("strong")).toHaveText("0");
   await expect(section.getByLabel("Buscar candidato")).toHaveValue(players[0].tag);
 });
+
+test("histórico do membro permite explorar pontos e decks por temporada", async ({page}, info) => {
+  await page.goto("/membros/%23P01");
+  await page.getByRole("button", {name:"Guerras", exact:true}).click();
+  const chart = page.locator(".member-war-chart");
+  const first = chart.getByRole("button").first();
+  if (info.project.name === "desktop") await first.hover();
+  else await first.tap();
+  await expect(chart.getByRole("tooltip")).toContainText("2.700 pontos");
+  await expect(chart.locator("figcaption")).toContainText("2.700 pontos");
+  await expect(chart.locator("figcaption")).toContainText("16 decks usados");
+  await expect(chart.getByRole("link", {name:"Ver guerra"})).toHaveAttribute("href","/guerras/6");
+  await expect(chart.getByText("Temp. 137", {exact:true})).toBeVisible();
+});
