@@ -999,6 +999,7 @@ test("evolução semanal sincroniza as barras e abre a semana escolhida", async 
     await bars.last().focus();
     await page.keyboard.press("ArrowLeft");
   }
+  await expect(chart.getByRole("tooltip")).toContainText("05/10/2026");
   await expect(chart.locator("li:nth-child(7)[data-selected=true]")).toHaveCount(3);
   await chart.getByRole("link", {name:"Doações observadas"}).click();
   await expect(page.getByLabel("Filtrar semana de doações")).toHaveValue("2026-10-05");

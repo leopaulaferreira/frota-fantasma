@@ -1,3 +1,4 @@
+import { BarChart } from "./BarChart";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { date, dateTime, format, type Report } from "../lib/api";
@@ -39,30 +40,16 @@ export function WeeklyEvolution({ report }: { report: Report }) {
           const maximum = key === "participationPercent" ? 100 : Math.max(1, ...rows.map(s => s.value ?? 0));
           return <article className="evolution-card" data-mobile-active={key === mobileMetric} key={key}>
             <h3>{title}</h3>
-            <ol className="evolution-bars" aria-label={title}>
-              {rows.map(({ week, value, partial }, i) => (
-                <li key={week} data-selected={i === index}>
-                  <button type="button" aria-pressed={i === index}
-                    aria-label={`${title}, semana de ${date(week)}, ${value === null ? "sem dados" : format(value) + unit}`}
-                    onPointerEnter={e => { if (e.pointerType === "mouse") select(i); }} onPointerDown={() => select(i)} onFocus={() => select(i)} onClick={() => {
-                      select(i);
-                      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) navigate(destination(key, week));
-                    }}
-                    onKeyDown={e => {
-                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                      e.preventDefault();
-                      const target = e.key === "ArrowLeft" ? e.currentTarget.parentElement?.previousElementSibling : e.currentTarget.parentElement?.nextElementSibling;
-                      target?.querySelector("button")?.focus();
-                    }}>
-                    <span className="evolution-value">{value === null ? "—" : format(value) + unit}</span>
-                    <span className="evolution-track" aria-hidden="true">
-                      {value !== null ? <span className={partial && week !== report.week ? "partial" : ""} style={{height: `${Math.min(100, value / maximum * 100)}%`}} /> : <span className="evolution-gap">—</span>}
-                    </span>
-                    <span className="evolution-date">{date(week).slice(0, 5)}{key === "observedDonations" && week === report.week && <small className="evolution-open">Em andamento</small>}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
+            <BarChart title={title} unit={unit || (key === "averagePoints" ? "pontos" : "doações")}
+              maximum={maximum} selected={index} onSelect={select}
+              onActivate={i => {
+                if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) navigate(destination(key, rows[i].week));
+              }}
+              bars={rows.map(({week, value, partial}) => ({
+                id: week, value, label: date(week).slice(0, 5), period: "Semana de " + date(week),
+                partial: partial && week !== report.week,
+                note: week === report.week ? "Em andamento" : undefined,
+              }))} />
           </article>;
         })}
       </div>

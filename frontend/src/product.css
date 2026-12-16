@@ -265,7 +265,7 @@ main .ladder-page .page-masthead { margin-bottom: 0; position: relative; isolati
 }
 
 .ladder-plot { position: relative; min-width: 0; }
-.ladder-plot .ladder-chart { display: block; height: 250px; border: 1px solid var(--border); box-sizing: border-box; background: linear-gradient(155deg,#172e38,#10232d 75%); cursor: crosshair; }
+.ladder-plot .ladder-chart { display: block; height: 250px; border: 1px solid var(--border); box-sizing: border-box; background: var(--surface-panel); cursor: crosshair; }
 .ladder-plot .ladder-chart text { font-size: 11px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ladder-gridline,.ladder-dayline { stroke: #b5d6df; opacity: .17; }
 .ladder-dayline { stroke-dasharray: 2 5; opacity: .12; }

@@ -1,0 +1,25 @@
+.bar-chart { position: relative; min-width: 0; }
+.bar-chart-scroll { overflow-x: auto; }
+.bar-chart-grid { display: grid; gap: 4px; }
+.bar-chart-grid ol { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; gap: inherit; margin: 0; padding: 0; list-style: none; }
+.bar-chart-grid li { min-width: 0; }
+.bar-chart button { display: block; width: 100%; min-width: 0; padding: 4px 0; color: inherit; background: transparent; border: 0; touch-action: manipulation; }
+.bar-chart button:focus-visible { outline-offset: -2px; }
+.bar-value, .bar-label, .bar-group { display: block; font-size: 11px; color: #bed1d6; font-variant-numeric: tabular-nums; text-align: center; }
+.bar-track { height: 100px; display: flex; position: relative; align-items: end; justify-content: center; border-bottom: 1px solid #75968b; margin-top: 10px; }
+.bar-fill { width: min(70%, 64px); min-height: 2px; background: var(--bar-color,#81d8c5); border-radius: 4px 4px 0 0; }
+.bar-fill[data-partial=true] { background: repeating-linear-gradient(135deg,var(--bar-color,#81d8c5) 0 4px,#476f70 4px 8px); }
+.bar-chart li[data-selected=true] { --bar-color: #eac573; }
+.bar-chart li[data-selected=true] .bar-label { color: #f4d58c; }
+.bar-label { margin-top: 6px; }
+.bar-label small { display: block; white-space: normal; overflow-wrap: anywhere; }
+.bar-group { border-top: 1px solid var(--border); padding-top: 4px; }
+.bar-target { position: absolute; left: 0; right: 0; border-top: 1px dashed #dec08a; z-index: 1; }
+.bar-chart .bar-tooltip { z-index: 4; width: min(208px, 100%); min-width: 0; box-sizing: border-box; white-space: normal; }
+
+.war-chart-link { display: inline-block; margin: .75rem 1rem 0 0; }
+@media (max-width: 700px) {
+  .weekly-evolution .bar-chart { --bar-min: 30px; }
+  .weekly-evolution .bar-chart-grid { gap: 2px; }
+  .weekly-evolution .bar-value { font-size: 10px; }
+}
