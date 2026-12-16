@@ -410,3 +410,5 @@ main .weekly-review-head {
 .member-war-chart figcaption small { flex-basis: 100%; color: var(--text-secondary); }
 .member-war-chart figcaption strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .member-war-chart figcaption span, .member-war-chart figcaption a { font-size: .85rem; }
+.overview-metric-link { text-decoration: none; }
+.overview-metric-link:hover .quality, .overview-metric-link:focus-visible .quality { color: var(--state-success); }

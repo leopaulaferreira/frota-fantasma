@@ -7,7 +7,8 @@ import { useAdmin } from "../lib/auth";
 import { LeaderPriorities } from "../components/LeaderPriorities";
 import { FleetBanner, AwardCard } from "../components/royale";
 import { Link } from "react-router-dom";
-import { useApi, date, type Report } from "../lib/api";
+import { useApi, date, format, type Report } from "../lib/api";
+import { label } from "../lib/labels";
 import { QueryState, Metrics, Empty } from "../components/ui";
 export function Overview() {
   const admin = useAdmin();
@@ -24,22 +25,23 @@ export function Overview() {
 
             </div>
             <CollectionFreshness generatedAt={r.generatedAt} />
-            <Metrics
-              metrics={r.clan}
-              keys={[
-                "currentMembers",
-                "averageRecentPoints",
-                "participationPercent",
-                "observedWeeklyDonations",
-              ]}
-            />
+            <OverviewLinks report={r} items={[
+              ["currentMembers", "clan-emblem", "Ver elenco", "/membros?week=" + r.week],
+              ["averageRecentPoints", "crown-emblem", "Ver médias por membro", "/membros?ordem=recentAverage&week=" + r.week],
+              ["participationPercent", "war-emblem", "Ver participação por membro", "/membros?ordem=recentParticipation&week=" + r.week],
+              ["observedWeeklyDonations", "cards-token", "Ver doações por membro", "/membros/doacoes?mode=observed&ex=1&week=" + r.week],
+            ]} />
             <section className="overview-attention" aria-labelledby="attention-title">
               <div className="section-head">
                 <h2 id="attention-title">Pendências da semana</h2>
                 <Link to="/membros">Ver membros →</Link>
               </div>
               <LeadershipSummary report={r} />
-              <Metrics metrics={r.clan} keys={["membersToObserve", "membersToReview", "membersOffline"]} />
+              <OverviewLinks report={r} items={[
+                ["membersToObserve", "clan-emblem", "Ver quem observar", "/recomendacoes?tipo=acompanhamento&situacao=OBSERVAR&week=" + r.week],
+                ["membersToReview", "clan-emblem", "Ver quem revisar", "/recomendacoes?tipo=acompanhamento&situacao=REVISAR&week=" + r.week],
+                ["membersOffline", "clan-emblem", "Ver membros inativos", "/membros?inativos=1&ordem=offlineDays&week=" + r.week],
+              ]} />
             </section>
             {admin && <details className="panel overview-priorities">
               <summary>Investigar prioridades e acompanhamentos</summary>
@@ -83,4 +85,21 @@ export function Overview() {
       </QueryState>
     </div>
   );
+}
+
+function OverviewLinks({ report, items }: { report: Report; items: [string, string, string, string][] }) {
+  return <div className="metrics">
+    {items.map(([key, icon, action, to]) => {
+      const metric = report.clan[key];
+      if (!metric) return null;
+      return <div className="metric" key={key}>
+        <Link className="metric-trigger overview-metric-link" to={to}>
+          <img className="metric-icon" src={`/assets/royale/${icon}.png`} alt="" />
+          <span className="metric-label">{label(key)}</span>
+          <strong className="metric-number">{format(metric.value)}{key === "participationPercent" && typeof metric.value === "number" ? "%" : ""}</strong>
+          <span className="quality">{metric.insufficientSample ? "Amostra insuficiente · " : metric.incompletePeriod ? "Parcial · " : ""}{action} →</span>
+        </Link>
+      </div>;
+    })}
+  </div>;
 }

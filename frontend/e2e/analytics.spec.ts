@@ -1038,6 +1038,20 @@ test("contadores de candidaturas refletem a busca e o tipo de pendência após r
   await expect(section.getByLabel("Buscar candidato")).toHaveValue(players[0].tag);
 });
 
+test("cartões da visão geral abrem a lista e o filtro correspondentes", async ({page}) => {
+  for (const [link, filter, value] of [
+    ["Ver médias por membro", "Ordenar membros", "recentAverage"],
+    ["Ver participação por membro", "Ordenar membros", "recentParticipation"],
+    ["Ver doações por membro", "Valores do histórico de doações", "observed"],
+    ["Ver quem revisar", "Situação", "REVISAR"],
+    ["Ver quem observar", "Situação", "OBSERVAR"],
+  ]) {
+    await page.goto("/");
+    await page.getByRole("link", {name: new RegExp(link)}).click();
+    await expect(page.getByRole("combobox", {name:filter, exact:true})).toHaveValue(value);
+    await expect(page).toHaveURL(new RegExp("week=" + report.week));
+  }
+});
 test("histórico do membro permite explorar pontos e decks por temporada", async ({page}, info) => {
   await page.goto("/membros/%23P01");
   await page.getByRole("button", {name:"Guerras", exact:true}).click();

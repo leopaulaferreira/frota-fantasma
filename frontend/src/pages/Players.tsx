@@ -51,21 +51,35 @@ export function Members() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [role, setRole] = useState("");
-  const [sort, setSort] = useState("recentAverage");
+  const sort = params.get("ordem") || "recentAverage";
+  const inactiveOnly = params.get("inativos") === "1";
+  const offlineLimit = Number(q.data?.recommendationRules.settings.analytics.offlineDays);
+  function updateFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+  }
   const [former, setFormer] = useState(false);
+  const sortValue = (player: Player) => {
+    const metric = player.metrics[sort];
+    if (sort === "recentParticipation" && typeof metric?.value === "string") {
+      const [participated, wars] = metric.value.split("/").map(Number);
+      return wars > 0 && Number.isFinite(participated) ? participated / wars : -Infinity;
+    }
+    return num(metric) ?? -Infinity;
+  };
   const players = (q.data?.players || [])
     .filter(
       (p) =>
         (former || p.currentMember) &&
         (p.name + p.tag).toLowerCase().includes(search.toLowerCase()) &&
+        (!inactiveOnly || (num(p.metrics.offlineDays) !== null && !p.metrics.offlineDays.incompletePeriod &&
+          Number(p.metrics.offlineDays.value) >= offlineLimit)) &&
         (!status || p.operationalStatus.value === status) &&
         (!role || p.role === role),
     )
-    .sort(
-      (a, b) =>
-        (num(b.metrics[sort]) ?? -Infinity) -
-        (num(a.metrics[sort]) ?? -Infinity),
-    );
+    .sort((a, b) => sortValue(b) - sortValue(a));
   return (
     <>
       <Heading eyebrow="MEMBROS" title="Membros do clã" />
@@ -128,6 +142,9 @@ export function Members() {
         </p>
       )}
       <h2>Lista de membros</h2>
+      {inactiveOnly && <button onClick={() => updateFilter("inativos", "")}>
+        {Number.isFinite(offlineLimit) ? `Inativos há ${offlineLimit} dias ou mais` : "Somente inativos"} · Limpar filtro
+      </button>}
       <div className="toolbar">
         <input
           aria-label="Buscar membro"
@@ -169,11 +186,12 @@ export function Members() {
                 "/membros/doacoes" +
                   (destination.size ? "?" + destination.toString() : ""),
               );
-            } else setSort(e.target.value);
+            } else updateFilter("ordem", e.target.value);
           }}
         >
           {[
             "recentAverage",
+            "recentParticipation",
             "historicalAverage",
             "frotaScore",
             "weeklyDonations",
