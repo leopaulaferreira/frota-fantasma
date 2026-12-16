@@ -1,3 +1,4 @@
+import { BarChart } from "../components/BarChart";
 import { warLabel } from "../lib/warAnalysis";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -632,54 +633,17 @@ function ComparisonChart({
       </p>
     );
   const cells = [...player.cells].reverse();
-  const max = Math.max(
-    3200,
-    ...cells.filter((c) => c.valid).map((c) => c.points!),
-  );
-  const y = (n: number) => 155 - (n / max) * 120;
-  return (
-    <svg
-      viewBox="0 0 520 190"
-      role="img"
-      aria-label="Evolução dos pontos nas guerras selecionadas, da mais antiga para a recente; datas de encerramento ou publicação; meta de 1.600"
-      className="comparison-chart"
-    >
-      <line
-        x1="0"
-        x2="520"
-        y1={y(1600)}
-        y2={y(1600)}
-        stroke="currentColor"
-        strokeDasharray="4 4"
-      />
-      <text x="0" y={y(1600) - 5} fill="currentColor">
-        Meta 1.600
-      </text>
-      {cells.map((c, i) => (
-        <g key={c.war.id}>
-          {c.valid ? (
-            <>
-              <rect
-                x={50 + i * 120}
-                y={y(c.points!)}
-                width="35"
-                height={Math.max(2, 155 - y(c.points!))}
-                fill={c.points! >= 1600 ? "#8cebd5" : "#dec08a"}
-              />
-              <text x={45 + i * 120} y={y(c.points!) - 8} fill="currentColor">
-                {c.points}
-              </text>
-            </>
-          ) : (
-            <text x={45 + i * 120} y="145" fill="currentColor">
-              Sem dados
-            </text>
-          )}
-          <text x={40 + i * 120} y="180" fill="currentColor">
-            {displayDate(c.war.endDate || c.war.publishedAt, zone).slice(0, 5)}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
+  return <section className="evolution-card">
+    <h3>Pontos por guerra</h3>
+    <p className="muted">Linha de meta · 1.600 pontos</p>
+    <BarChart title="Pontos nas guerras selecionadas" unit="pontos" maximum={3200} target={1600}
+      bars={cells.map(cell => {
+        const day = displayDate(cell.war.endDate || cell.war.publishedAt, zone);
+        return {
+          id: cell.war.id, value: cell.valid ? cell.points : null, label: day.slice(0,5),
+          period: `Temporada ${cell.war.seasonId} · ${day}`,
+          detail: cell.valid && cell.decks != null ? cell.decks + " decks usados" : cell.reason,
+        };
+      })} />
+  </section>;
 }

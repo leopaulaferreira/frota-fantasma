@@ -1,3 +1,4 @@
+import { BarChart } from "../components/BarChart";
 import { WarEvidence } from "../components/WarEvidence";
 import { Fragment, useState, useRef, useId } from "react";
 import {
@@ -782,25 +783,16 @@ export function Wars() {
         </div>
         <details>
           <summary>Histórico visual do clã · {count} guerras</summary>
-          {wars.slice(0, count).map((w) => {
-            const t = totals(w.participants);
-            return (
-              <div key={w.war.id} className="panel">
-                <Link to={"/guerras/" + w.war.id + "?" + url.toString()}>
-                  {warLabel(w.war, zone)}
-                </Link>
-                <meter
-                  min={0}
-                  max={Math.max(80000, t.sum || 0)}
-                  value={t.sum || 0}
-                />
-                <span>
-                  {format(t.sum)} pontos observados · {t.sample}/{t.total}{" "}
-                  registros · {w.war.source || "DIRECT_API"}
-                </span>
-              </div>
-            );
-          })}
+          <section className="evolution-card">
+            <h3>Pontos observados do clã</h3>
+            <BarChart title="Pontos do clã por guerra" unit="pontos" bars={wars.slice(0,count).reverse().map(w => {
+              const t = totals(w.participants);
+              return {id: w.war.id, value: t.sum, label: date(w.war.publishedAt).slice(0,5),
+                period: warLabel(w.war,zone), partial: !t.complete,
+                detail: `${t.sample}/${t.total} registros · ${w.war.source || "DIRECT_API"}`};
+            })} />
+            {wars.slice(0,count).map(w => <Link className="war-chart-link" key={w.war.id} to={"/guerras/" + w.war.id + "?" + url.toString()}>{warLabel(w.war, zone)} →</Link>)}
+          </section>
         </details>
       </QueryState>
     </>
@@ -811,69 +803,23 @@ function Evolution({ tag, wars }: { tag: string; wars: WarDetail[] }) {
     war: w.war,
     p: w.participants.find((p) => p.playerTag === tag),
   }));
-  const max = Math.max(3200, ...data.map((d) => d.p?.contribution || 0));
   return (
     <>
-      <svg
-        viewBox="0 0 520 200"
-        role="img"
-        aria-label="Pontos nas últimas quatro guerras; linha de meta em 1.600 pontos"
-        style={{ maxWidth: 650, width: "100%" }}
-      >
-        <line
-          x1="0"
-          x2="520"
-          y1={170 - (1600 / max) * 140}
-          y2={170 - (1600 / max) * 140}
-          stroke="#dec08a"
-          strokeDasharray="5 4"
-        />
-        <text x="2" y={165 - (1600 / max) * 140} fill="#dec08a">
-          Meta 1.600
-        </text>
-        {data.map((d, i) =>
-          d.p?.contribution != null ? (
-            <g key={d.war.id}>
-              <rect
-                x={55 + i * 120}
-                y={170 - (d.p.contribution / max) * 140}
-                width="45"
-                height={Math.max(2, (d.p.contribution / max) * 140)}
-                fill={d.p.contribution >= 1600 ? "#8cebd5" : "#dec08a"}
-              />
-              <text x={55 + i * 120} y="190" fill="#dfe9e9">
-                {i + 1}
-              </text>
-            </g>
-          ) : null,
-        )}
-      </svg>
-      <svg
-        viewBox="0 0 520 100"
-        role="img"
-        aria-label="Decks usados nas últimas quatro guerras"
-        style={{ maxWidth: 650, width: "100%" }}
-      >
-        <text x="0" y="12" fill="#dfe9e9">
-          Decks usados · referência 16, sem disponibilidade presumida
-        </text>
-        {data.map((d, i) =>
-          d.p?.decksUsed != null ? (
-            <g key={d.war.id}>
-              <rect
-                x={55 + i * 120}
-                y={85 - (Math.min(d.p.decksUsed, 32) / 32) * 60}
-                width="45"
-                height={Math.max(2, (Math.min(d.p.decksUsed, 32) / 32) * 60)}
-                fill="#8cebd5"
-              />
-              <text x={55 + i * 120} y="98" fill="#dfe9e9">
-                {d.p.decksUsed}
-              </text>
-            </g>
-          ) : null,
-        )}
-      </svg>
+      {(["contribution","decksUsed"] as const).map(key => {
+        const points = key === "contribution";
+        const title = (points ? "Pontos" : "Decks usados") + " nas últimas quatro guerras";
+        return <section className="evolution-card" key={key}>
+          <h3>{title}</h3>
+          <p className="muted">{points ? "Linha de meta · 1.600 pontos" : "Referência de 16 decks por guerra"}</p>
+          <BarChart title={title} unit={points ? "pontos" : "decks"} maximum={points ? 3200 : 16} target={points ? 1600 : 16}
+            bars={data.map(({war,p}) => ({
+              id: war.id, value: p?.[key] ?? null, label: date(war.publishedAt).slice(0,5),
+              period: `Temporada ${war.seasonId} · ${date(war.publishedAt)}`,
+              detail: points ? (p?.decksUsed == null ? "Decks sem registro" : p.decksUsed + " decks usados")
+                : (p?.contribution == null ? "Pontos sem registro" : format(p.contribution) + " pontos"),
+            }))} />
+        </section>;
+      })}
       <p>
         {data.length >= 2 &&
         data.at(-1)?.p?.contribution != null &&

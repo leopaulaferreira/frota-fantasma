@@ -120,7 +120,7 @@ test("comparação separa score de soma e mantém evidências", async ({
     .first()
     .click();
   await expect(
-    page.getByRole("img", { name: "Decks usados nas últimas quatro guerras" }),
+    page.getByRole("list", { name: "Decks usados nas últimas quatro guerras" }),
   ).toBeVisible();
   await page.getByText("Colunas visíveis", { exact: true }).click();
   await page.getByLabel("Média de 4", { exact: true }).click();
