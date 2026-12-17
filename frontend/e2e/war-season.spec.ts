@@ -7,6 +7,7 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
     start: "2026-12-07", latestPeriod: 10,
     days: [
       sample(3, "#A", "Primeiro membro", 0, "2026-12-10T18:00:00Z"),
+      sample(4, "#A", "Primeiro membro", 4, "2026-12-11T22:00:00Z"),
       sample(6, "#B", "Outro membro", null, "2026-12-14T03:15:00Z"),
       sample(10, "#C", "Novo membro", 3, "2026-12-18T04:00:00Z"),
     ],
@@ -29,8 +30,12 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   const matrix = page.getByRole("table");
   await expect(matrix.getByRole("row",{name:/Primeiro membro/})).toContainText("0/4");
   await expect(matrix.getByRole("row",{name:/Outro membro/})).toContainText("—");
+  const counts = matrix.getByRole("row",{name:/Primeiro membro/}).locator(".season-week-counts");
+  await expect(counts).toContainText("1 com 4 decks");
+  await expect(counts).toContainText("1 com zero");
+  await expect(counts).toContainText("2 sem leitura");
   await expect(matrix).not.toContainText("Novo membro");
-  await page.getByRole("button",{name:/sexta.*11\/12/i}).click();
+  await page.getByRole("button",{name:/sábado.*12\/12/i}).click();
   await expect(page.getByText("Sem coleta registrada neste dia.")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -10,7 +10,7 @@ import {
 import { Link } from "react-router-dom";
 import { Empty, Heading, QueryState } from "../components/ui";
 import { tagPath, useApi } from "../lib/api";
-import { periodWeekday, groupDecks, type DeckRow } from "../lib/warToday";
+import { periodWeekday, groupDecks, deckStatus, type DeckRow } from "../lib/warToday";
 
 type Day = {
   period: number;
@@ -108,18 +108,27 @@ function RosterDecks({ day }: { day: Day }) {
   );
 }
 
+function isBattle(day?: Day) {
+  return ["warday", "colosseum"].includes(day?.type?.toLowerCase() ?? "");
+}
+
 function WeekMatrix({
   days,
   periods,
+  latestPeriod,
   start,
 }: {
   days: Map<number, Day>;
   periods: number[];
+  latestPeriod: number;
   start: string;
 }) {
   const rows = new Map<string, { name: string; cells: Map<number, DeckRow> }>();
-  for (const period of periods) {
-    for (const member of days.get(period)?.members ?? []) {
+  const observedPeriods = periods.filter(period => period <= latestPeriod && days.get(period)?.type?.toLowerCase() !== "training");
+  for (const period of observedPeriods) {
+    const reading = days.get(period);
+    if (!reading || !isBattle(reading)) continue;
+    for (const member of reading.members) {
       const row = rows.get(member.tag) ?? {
         name: member.name,
         cells: new Map<number, DeckRow>(),
@@ -139,12 +148,12 @@ function WeekMatrix({
         <div className="table-scroll">
           <table>
             <caption>
-              Última leitura de cada dia (São Paulo) · — indica ausência de
-              leitura
+              Dias de batalha até o último período coletado. Sem leitura indica que faltam dados do membro naquele dia.
             </caption>
             <thead>
               <tr>
                 <th scope="col">Membro</th>
+                <th scope="col">Dias por situação</th>
                 {periods.map((p) => (
                   <th scope="col" key={p}>
                     {periodDate(start, p)}
@@ -160,13 +169,27 @@ function WeekMatrix({
             <tbody>
               {[...rows.entries()]
                 .sort((a, b) => a[1].name.localeCompare(b[1].name, "pt-BR"))
-                .map(([tag, row]) => (
+                .map(([tag, row]) => {
+                  const counts = { done: 0, started: 0, waiting: 0, unknown: 0 };
+                  for (const period of observedPeriods) counts[deckStatus(row.cells.get(period)?.decks)]++;
+                  return (
                   <tr key={tag}>
                     <th scope="row">
                       <Link to={`/membros/${tagPath(tag)}`}>{row.name}</Link>
                     </th>
+                    <td>
+                      <div className="season-week-counts">
+                        <span><b>{counts.done}</b> com 4 decks</span>
+                        <span><b>{counts.started}</b> parciais</span>
+                        <span><b>{counts.waiting}</b> com zero</span>
+                        <span><b>{counts.unknown}</b> sem leitura</span>
+                      </div>
+                    </td>
                     {periods.map((p) => {
-                      const count = row.cells.get(p)?.decks;
+                      if (p > latestPeriod) return <td key={p} className="muted">Próximo período</td>;
+                      if (days.get(p)?.type?.toLowerCase() === "training") return <td key={p} className="muted">Treino</td>;
+                      const raw = row.cells.get(p)?.decks;
+                      const count = deckStatus(raw) === "unknown" ? null : raw;
                       return (
                         <td key={p}>
                           <span
@@ -190,7 +213,8 @@ function WeekMatrix({
                       );
                     })}
                   </tr>
-                ))}
+                  );
+                })}
             </tbody>
           </table>
         </div>
@@ -208,9 +232,7 @@ function SeasonView({ season, start }: { season: Season; start: string }) {
   const days = new Map(season.days.map((d) => [d.period, d]));
   const periods = [3, 4, 5, 6].map((offset) => week * 7 + offset);
   const day = days.get(selected);
-  const battle = ["warday", "colosseum"].includes(
-    day?.type?.toLowerCase() ?? "",
-  );
+  const battle = isBattle(day);
   const captured = day?.members.filter((m) => m.decks != null) ?? [];
   const completed = captured.filter((m) => m.decks === 4).length;
   function selectWeek(w: number) {
@@ -284,7 +306,7 @@ function SeasonView({ season, start }: { season: Season; start: string }) {
           })}
         </nav>
       </section>
-      <WeekMatrix days={days} periods={periods} start={start} />
+      <WeekMatrix days={days} periods={periods} latestPeriod={season.latestPeriod} start={start} />
       {day && battle ? (
         <>
           <section className="season-reading">

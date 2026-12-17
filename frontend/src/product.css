@@ -354,6 +354,8 @@ main .war-today details.panel { padding: 0 18px; }
 .season-completion strong { color: #9ae0c7; font-variant-numeric: tabular-nums; }
 .season-completion progress { grid-column: 1 / -1; width: 100%; height: 5px; accent-color: #83dbcb; }
 .season-matrix .table-scroll { overflow-x: auto; margin-bottom: 14px; }
+.season-week-counts { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 12px; color: var(--text-secondary); font-size: .77rem; }
+.season-week-counts b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .season-matrix caption { text-align: left; color: var(--text-secondary); padding-block: 10px; font-size: .82rem; }
 .season-matrix th small { display: block; font-size: .72rem; font-weight: 400; white-space: nowrap; }
 .season-cell { display: inline-block; padding: 4px 10px; border-radius: 5px; background: #203c47; font-variant-numeric: tabular-nums; }
