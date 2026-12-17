@@ -140,6 +140,7 @@ function WeekMatrix({
   latestPeriod: number;
   start: string;
 }) {
+  const [onlyRepeated, setOnlyRepeated] = useState(false);
   const rows = new Map<string, { name: string; cells: Map<number, DeckRow> }>();
   const observedPeriods = periods.filter(
     (period) =>
@@ -159,6 +160,17 @@ function WeekMatrix({
       rows.set(member.tag, row);
     }
   }
+  const visibleRows = Array.from(rows, ([tag, row]) => {
+    const counts = { done: 0, started: 0, waiting: 0, unknown: 0 };
+    for (const period of observedPeriods) {
+      counts[deckStatus(row.cells.get(period)?.decks)]++;
+    }
+    return { tag, row, counts };
+  })
+    .filter(
+      ({ counts }) => !onlyRepeated || counts.started + counts.waiting >= 2,
+    )
+    .sort((a, b) => a.row.name.localeCompare(b.row.name, "pt-BR"));
   const columns = periods.map((period) => {
     const day = days.get(period);
     const date = periodDate(start, period);
@@ -182,44 +194,49 @@ function WeekMatrix({
         Resumo semanal por membro <span className="war-count">{rows.size}</span>
       </summary>
       {rows.size ? (
-        <div className="table-scroll">
-          <table>
-            <caption>
-              Última coleta da corrida em cada dia de batalha · horários de São
-              Paulo. Os totais incluem os períodos até a última coleta da
-              temporada.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Membro</th>
-                <th scope="col">Dias por situação</th>
-                {columns.map(({ period, date, day }) => (
-                  <th scope="col" key={period}>
-                    {periodWeekday(period)} · {date}
-                    <small>
-                      {day
-                        ? timestamp.format(new Date(day.capturedAt))
-                        : period <= latestPeriod
-                          ? "Sem coleta"
-                          : "Próximo período"}
-                    </small>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...rows.entries()]
-                .sort((a, b) => a[1].name.localeCompare(b[1].name, "pt-BR"))
-                .map(([tag, row]) => {
-                  const counts = {
-                    done: 0,
-                    started: 0,
-                    waiting: 0,
-                    unknown: 0,
-                  };
-                  for (const period of observedPeriods)
-                    counts[deckStatus(row.cells.get(period)?.decks)]++;
-                  return (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={onlyRepeated}
+              onChange={(e) => setOnlyRepeated(e.target.checked)}
+            />
+            Uso parcial ou zero decks em 2 ou mais dias
+          </label>
+          {onlyRepeated && (
+            <p role="status" className="muted">
+              {visibleRows.length} de {rows.size} membros · apenas dias com
+              leitura de 0 a 3 decks.
+            </p>
+          )}
+          {visibleRows.length ? (
+            <div className="table-scroll">
+              <table>
+                <caption>
+                  Última coleta da corrida em cada dia de batalha · horários de
+                  São Paulo. Os totais incluem os períodos até a última coleta
+                  da temporada.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Membro</th>
+                    <th scope="col">Dias por situação</th>
+                    {columns.map(({ period, date, day }) => (
+                      <th scope="col" key={period}>
+                        {periodWeekday(period)} · {date}
+                        <small>
+                          {day
+                            ? timestamp.format(new Date(day.capturedAt))
+                            : period <= latestPeriod
+                              ? "Sem coleta"
+                              : "Próximo período"}
+                        </small>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map(({ tag, row, counts }) => (
                     <tr key={tag}>
                       <th scope="row">
                         <Link to={`/membros/${tagPath(tag)}`}>{row.name}</Link>
@@ -274,11 +291,17 @@ function WeekMatrix({
                         );
                       })}
                     </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>
+              Nenhum membro com uso parcial ou zero em dois dias de batalha
+              desta semana.
+            </Empty>
+          )}
+        </>
       ) : (
         <Empty>Sem leituras de batalha nesta semana.</Empty>
       )}

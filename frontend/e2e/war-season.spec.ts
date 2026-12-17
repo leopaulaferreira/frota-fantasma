@@ -12,6 +12,8 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
       sample(10, "#C", "Novo membro", 2, "2026-12-17T18:20:00Z"),
     ],
   };
+  season.days[0].members.push({ tag: "#D", name: "Membro recorrente", decks: 2 });
+  season.days[1].members.push({ tag: "#D", name: "Membro recorrente", decks: 0 });
   await page.route("**/api/auth/me", r => r.fulfill({json:{username:"teste",roles:["ADMIN"]}}));
   await page.route("**/api/wars/season", r => r.fulfill({json:season}));
   await page.goto("/guerra-de-hoje");
@@ -43,6 +45,16 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(counts).toContainText("1 com zero");
   await expect(counts).toContainText("2 sem leitura");
   await expect(matrix).not.toContainText("Novo membro");
+  const filter = page.getByRole("checkbox", {name: "Uso parcial ou zero decks em 2 ou mais dias"});
+  await filter.check();
+  await expect(matrix.locator("tbody tr")).toHaveCount(1);
+  await expect(matrix.locator("tbody tr")).toContainText("Membro recorrente");
+  await expect(matrix.locator("tbody tr")).toContainText("2 sem leitura");
+  await page.getByLabel("Semana da temporada").selectOption("1");
+  await expect(page.getByText(/Nenhum membro com uso parcial ou zero/)).toBeVisible();
+  await filter.uncheck();
+  await expect(matrix.locator("tbody tr")).toContainText("Novo membro");
+  await page.getByLabel("Semana da temporada").selectOption("0");
   await page.getByRole("button",{name:/sábado.*12\/12/i}).click();
   await expect(page.getByText("Sem coleta registrada neste dia.")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
