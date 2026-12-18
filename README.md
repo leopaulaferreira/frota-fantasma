@@ -6,11 +6,11 @@
 
 ### Gestão e acompanhamento do clã
 
-**Compare as últimas quatro guerras, acompanhe as doações e confira<br />os critérios para promover ou revisar cada membro.**
+**Acompanhe os decks da temporada, entenda as premiações da semana<br />e consulte o histórico de cada membro antes de decidir.**
 
 Clash Royale · Frota Fantasma · **#RQJGC9GV**
 
-[Recursos](#recursos) · [Telas do sistema](#telas-do-sistema) · [Guia de execução](docs/GUIA-DE-EXECUCAO.md)
+[Recursos](#recursos) · [Telas do sistema](#telas-do-sistema) · [Premiações](#premiações) · [Guia de execução](docs/GUIA-DE-EXECUCAO.md)
 
 </div>
 
@@ -30,93 +30,75 @@ nenhuma dessas ações no jogo.
 
 | Área | Como ajuda a liderança |
 | --- | --- |
-| **Visão geral** | Consulte os indicadores da semana, as pendências e a evolução do clã. |
-| **Membros e perfis** | Consulte guerras, doações, atividade, cargos e anotações de cada membro. |
-| **Guerras** | Consulte a corrida atual e resultados anteriores, com pontos, decks utilizados e participação registrada. |
-| **Comparativo de guerras** | Compare as últimas quatro guerras em uma tabela, filtre participação e consulte evidências sem transformar lacunas em faltas. |
-| **Comparar jogadores** | Veja membros lado a lado e compare desempenho no mesmo contexto histórico. |
-| **Candidatos a Ancião** | Encontre candidatos ordenados, confira critérios atendidos e abra as evidências antes de decidir. |
-| **Doações** | Consulte a semana atual e as cinco anteriores, preservando os números coletados mesmo após o reset do jogo. |
-| **Premiações** | Acompanhe a projeção da semana e consulte o histórico dos títulos formalizados. |
-| **Revisão semanal** | Organize os casos que precisam de avaliação, registre justificativas e acompanhe decisões pendentes. |
+| **Visão geral** | Abra a lista de membros a partir de um indicador e acompanhe a evolução semanal de pontos, participação e doações. |
+| **Membros e perfis** | Consulte guerras, atividade e anotações. No histórico de doações, confira a regularidade e filtre duas semanas zeradas para abrir a revisão. |
+| **Guerras e Comparativo** | Consulte a corrida atual e os resultados oficiais. Compare pontos e decks nas últimas quatro guerras. |
+| **Guerra da temporada** | Escolha a semana e o dia de batalha. Veja quem usou os quatro decks e em quais dias o uso ficou parcial ou zerado. |
+| **Recomendações** | Confira candidatos a Ancião, compare jogadores durante a avaliação e filtre os membros a acompanhar por situação e motivo. |
+| **Revisão semanal** | Selecione um critério, confira as evidências por membro e registre a decisão e a justificativa da liderança. |
+| **Premiações** | Consulte o resultado de cada categoria e os números que explicam o reconhecimento da semana. |
+| **Evolução da Ladder** | Acompanhe a trajetória de troféus de cada membro, compare ganhos no período e localize a captura usada no fechamento. |
 
 ## Telas do sistema
 
-As telas abaixo mostram os principais recursos de consulta e avaliação.
+<sub>Capturas da interface desktop com nomes e dados fictícios. Clique em uma imagem para ver os detalhes em tamanho original.</sub>
 
-<sub>Capturas atualizadas da interface desktop, com nomes e dados fictícios. Clique para abrir em tamanho original.</sub>
+### Visão geral
 
-### Resumo da semana
+No **Resumo da semana**, a média de pontos abre a lista de membros ordenada por desempenho. O indicador de doações leva às contribuições observadas naquela semana.
 
-Consulte o número de membros, a média de pontos, a participação e as doações.
-O painel também reúne candidatos a Ancião e casos que precisam de acompanhamento.
+[![Visão geral do clã com atalhos para elenco, médias, participação e doações](docs/screenshots/readme/overview.png)](docs/screenshots/readme/overview.png)
 
-[![Visão geral com indicadores da semana e cartões de próximos passos para a liderança](docs/screenshots/readme/overview.png)](docs/screenshots/readme/overview.png)
+### Premiações
+
+Cada cartão identifica o membro e a evidência que decidiu a semana. **Mestre da Guerra** destaca a pontuação da guerra, **Guardião da Frota** usa o maior contador de doações observado antes do reset e **Alma Imortal** reconhece a consistência pela média de pontos. Os três títulos tradicionais são distribuídos entre membros distintos.
+
+O **Fantasma Lendário** tem apuração independente e experimental. Neste exemplo, **Almirante** fechou com **11.200 troféus**, superou o recorde anterior de **11.000** em **200**, fez **2.600 medalhas** e usou os **16 decks**.
+
+[![Quatro cartões de premiação com os vencedores e seus resultados. O de Almirante detalha recorde anterior, fechamento, superação, medalhas e decks](docs/screenshots/readme/awards.png)](docs/screenshots/readme/awards.png)
+
+### Evolução da Ladder
+
+Em **Consultar → Ver trajetória**, a classificação abre o gráfico no membro e na semana da disputa. Almirante começou o período com **10.500** e chegou ao pico de **11.320**. No gráfico, o cursor mostra o pico com data e hora, e o losango dourado identifica a captura de **11.200** usada na premiação.
+
+O mesmo percurso explica dois números do painel. O ganho entre a primeira e a última leitura foi de **700 troféus**. Para o Fantasma Lendário, o fechamento superou o recorde pessoal anterior em **200 troféus**. A apuração exige pelo menos **1.600 medalhas** e **exatamente 16 decks**, além dos critérios de histórico e elegibilidade. [Regras e fechamento do Fantasma Lendário](docs/FANTASMA-LENDARIO.md).
+
+[![Trajetória semanal de Almirante com ganho líquido de 700, pico de 11.320 sob o cursor e fechamento de 11.200 marcado no gráfico](docs/screenshots/readme/ladder.png)](docs/screenshots/readme/ladder.png)
+
+### Guerra da temporada
+
+O **Resumo semanal por membro** permite filtrar quem registrou de zero a três decks em pelo menos dois dias de batalha. Na captura, **Brisa** teve uma leitura de **0/4** na quinta e **2/4** na sexta. O sábado aparece como **Sem leitura** e fica fora da contagem. Os dias com leitura mostram o horário da captura.
+
+[![Resumo semanal filtrado por uso parcial ou zero em dois ou mais dias, com decks, horário da última leitura e dias sem registro por membro](docs/screenshots/readme/war-season.png)](docs/screenshots/readme/war-season.png)
+
+<details>
+<summary><strong>Comparativo de guerras, candidatos a Ancião e perfil do membro</strong></summary>
 
 ### Comparativo de guerras
 
-Veja pontos e decks de cada membro lado a lado, compare médias e filtre o
-cumprimento das metas. A tabela preserva a diferença entre resultado conhecido
-e histórico insuficiente, para dar contexto a cada avaliação.
+Veja em qual das últimas quatro guerras o desempenho mudou. Cada coluna mostra os pontos e os decks registrados naquela guerra.
 
-[![Comparativo com quatro guerras, pontos, decks, média e situação dos membros](docs/screenshots/readme/war-comparison.png)](docs/screenshots/readme/war-comparison.png)
+[![Comparativo das quatro guerras com pontos, decks, média e situação dos membros](docs/screenshots/readme/war-comparison.png)](docs/screenshots/readme/war-comparison.png)
 
 ### Candidatos a Ancião
 
-A área de candidatos a Ancião reúne prontidão, pendências e alertas.
-Filtros e resumos individuais ajudam a escolher quem avaliar; os critérios e
-as evidências continuam disponíveis antes de qualquer decisão.
+Filtre por prontidão e abra o resumo individual para identificar o critério que ainda precisa de acompanhamento.
 
-[![Candidatos a Ancião agrupados por prontidão, com filtros e resumo dos critérios por membro](docs/screenshots/readme/candidates.png)](docs/screenshots/readme/candidates.png)
+[![Candidatos a Ancião com filtros de situação, contadores de prontidão e resumo por membro](docs/screenshots/readme/candidates.png)](docs/screenshots/readme/candidates.png)
 
-<details>
-<summary><strong>Perfil do membro e detalhes dos indicadores</strong></summary>
+### Perfil e evidências
 
-### Perfil do membro
+O perfil reúne a participação, as doações e o histórico individual. Ao consultar um indicador, a liderança pode conferir quais guerras e registros entraram no cálculo.
 
-O perfil reúne desempenho recente, participação, doações e atividade.
-As abas dão acesso às guerras, à linha do tempo, às premiações e às notas da
-liderança.
+[![Perfil de Maré Negra com indicadores de desempenho e acesso ao histórico](docs/screenshots/readme/player-profile.png)](docs/screenshots/readme/player-profile.png)
 
-[![Perfil demonstrativo de Maré Negra com médias, decks, doações, atividade e navegação pelo histórico](docs/screenshots/readme/player-profile.png)](docs/screenshots/readme/player-profile.png)
-
-### Detalhes dos indicadores
-
-Abra um indicador para consultar o cálculo, a origem, o período e a amostra.
-Os registros utilizados ficam acessíveis na mesma janela, sem perder o lugar
-na página.
-
-[![Janela de evidências da média de quatro guerras, com explicação do cálculo, fonte e período analisado](docs/screenshots/readme/metric-evidence.png)](docs/screenshots/readme/metric-evidence.png)
+[![Evidências da média de pontos com origem, período e registros usados no cálculo](docs/screenshots/readme/metric-evidence.png)](docs/screenshots/readme/metric-evidence.png)
 
 </details>
 
-## Premiações
-
-Os gráficos mostram a evolução semanal da pontuação, da participação e das
-doações. Logo abaixo, as premiações previstas destacam três categorias:
-
-- **Mestre da Guerra:** destaque pela pontuação na guerra.
-- **Guardião da Frota:** reconhecimento pelo maior contador de doações coletado na semana encerrada.
-- **Alma Imortal:** consistência ao longo das guerras analisadas.
-
-[![Gráficos de oito semanas de pontos, participação e doações, seguidos dos quatro cards de premiação](docs/screenshots/readme/awards.png)](docs/screenshots/readme/awards.png)
-
-Os títulos seguem os critérios e a amostra disponíveis. A projeção é provisória;
-o reconhecimento formalizado fica registrado. Um jogador não acumula títulos
-na mesma semana entre esses três títulos, e categorias sem dados suficientes podem ficar sem vencedor.
-
-Na página `/premiacoes`, o **Fantasma Lendário** acompanha a superação do recorde
-individual do Caminho de Troféus, com mínimo de 1.600 medalhas e 16 decks na guerra.
-A categoria começa em modo experimental, com recorde observado identificado, tabela
-de candidatos e histórico semanal. A primeira coleta estabelece a base, sem vencedor.
-Veja [regras, coleta e ativação oficial](docs/FANTASMA-LENDARIO.md).
-
 ## Revisão semanal
 
-A **revisão semanal de expulsões** reúne os membros que precisam de atenção e
-ajuda a organizar a avaliação individual. Na regra atual, são analisados casos
-com menos de **1.600 pontos** ou mais de **cinco dias offline**, respeitando a
-disponibilidade e a atualização dos dados.
+Na **Revisão semanal**, escolha a semana e filtre por critério e andamento. Para investigar duas guerras abaixo da meta, por exemplo, confira os pontos de cada guerra na tabela e abra a avaliação do membro. A página indica a data das capturas usadas no recorte.
 
 O líder pode registrar uma decisão: **manter, conversar, dispensar ou aguardar
 justificativa**. Cada registro conserva motivo, autor e histórico; avaliações

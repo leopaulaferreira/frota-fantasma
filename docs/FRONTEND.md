@@ -135,15 +135,17 @@ e não consulta a Supercell nem substitui revisão visual ou testes no celular.
 UPDATE_README_SCREENSHOTS=1 npm run test:e2e --prefix frontend -- --project=desktop --grep 'galeria README'
 ```
 
-Execute na raiz para regenerar as seis imagens em `docs/screenshots/readme/`.
-O fluxo usa somente fixtures, sem ler `.env` ou consultar o backend local;
-as chamadas de API são interceptadas. A data, o fuso, o idioma e a janela de
-1440 × 1100 ficam fixos nas capturas gerais. A imagem de gráficos e premiações
-usa uma janela de 1920 × 1400 e um recorte dessas duas seções da visão geral,
-com oito semanas de dados demonstrativos. Comparativo e candidatos são capturados com a página
-rolada para destacar os resultados. As imagens mostram a interface real, sem
-alterar o CSS para as capturas. A geração exige a variável acima e não sobrescreve
-as imagens durante a execução normal dos testes.
+Execute na raiz para regenerar as oito imagens em `docs/screenshots/readme/`.
+O Playwright renderiza o frontend com dados fictícios, chamadas de API interceptadas,
+data fixa e fuso de São Paulo. As capturas de Premiações e da Ladder usam o mesmo
+membro e fechamento. O teste abre **Ver trajetória** na classificação e posiciona
+o cursor no pico do gráfico. Na Guerra da temporada, ele ativa o filtro de uso
+parcial ou zero em pelo menos dois dias.
+
+Para atualizar só algumas imagens, informe os nomes separados por vírgula em
+`README_SCREENSHOT_NAMES`, por exemplo `awards,ladder`. A suíte só grava a galeria
+quando `UPDATE_README_SCREENSHOTS=1`.
+
 
 Antes de publicar, confira enquadramento, carregamento das artes e coerência das
 legendas. Não substitua estas imagens pelas capturas `*-live.png`, que podem

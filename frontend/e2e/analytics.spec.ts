@@ -891,6 +891,8 @@ test.describe("galeria README", () => {
     await page.clock.setFixedTime(new Date(report.generatedAt));
     const demo = structuredClone(report);
     demo.ruleVersion = "analytics-v3";
+    const winner = demo.players[3];
+    winner.wars[0].decksUsed = metric(16);
     demo.players.forEach((p, i) => {
       const recent = p.wars.slice(0, 4);
       const points = recent.map(w => Number(w.points.value));
@@ -899,8 +901,9 @@ test.describe("galeria README", () => {
         reason: "Soma dos pontos conhecidos dividida pelas quatro guerras analisadas. Zeros explícitos entram na média; registros ausentes permanecem desconhecidos.",
       });
       p.metrics.recentPoints = metric(points.reduce((a,b) => a+b,0));
-      p.metrics.recentDecks = metric((16-i)*4);
-      p.metrics.standardDeckTargetPercent = metric((16-i)/16*100);
+      const decks = recent.reduce((total, w) => total + Number(w.decksUsed.value), 0);
+      p.metrics.recentDecks = metric(decks);
+      p.metrics.standardDeckTargetPercent = metric(decks / 64 * 100);
       p.metrics.recentAlerts = metric(i < 2 ? 0 : 1);
     });
     demo.evolution = Array.from({length:8}, (_, i) => {
@@ -919,8 +922,61 @@ test.describe("galeria README", () => {
     demo.clan.membersToObserve = metric(2);
     demo.clan.membersToReview = metric(1);
     demo.clan.membersOffline = metric(0);
-    demo.highlights[1].result = demo.players[1].metrics.weeklyDonations;
     demo.highlights[2].result = demo.players[2].metrics.recentAverage;
+    // A classificação e a trajetória usam o mesmo fechamento demonstrativo.
+    const cutoff = Date.parse(demo.week + "T03:00:00Z");
+    const start = cutoff - 7 * 86_400_000;
+    const capturedAt = new Date(cutoff - 1_800_000).toISOString();
+    const points = [
+      [0, 10500], [1, 10580], [2, 10750], [3, 10690], [4, 10860],
+      [5, 11045], [6, 11320], [7, 11200],
+    ].flatMap(([day, trophies], i, days) => {
+      const next = days[i + 1];
+      if (!next) return [];
+      return Array.from({ length: 48 }, (_, halfHour) => {
+        const at = new Date(start + (48 * day + halfHour) * 1_800_000);
+        const fraction = halfHour / 47;
+        const value = trophies + fraction * (next[1] - trophies)
+          + 19 * Math.sin(fraction * Math.PI * 4) * Math.sin(fraction * Math.PI);
+        return { capturedAt: at.toISOString(), trophies: Math.round(value), source: "Elenco" };
+      }).filter((_, hour) => (day !== 2 && day !== 4) || hour < 9 || hour > 23);
+    });
+    const source = "WEEKLY_CLOSING", era = "trophy-road-weekly-v2";
+    const members = demo.players.map(({tag, name}) => ({tag, name, active: true}));
+    const ranking = [members[3], members[0], members[2], members[1], members[4]].map((m, i) => ({
+      ...m, firstTrophies: 10500 - i * 100, lastTrophies: 10500 - i * 100 + [700, 290, 210, 55, -20][i],
+    }));
+    const candidate = { position: 1, tag: winner.tag, name: winner.name, previousTrophies: 10500,
+      trophies: 11200, previousRecord: 11000, record: 11200, improvement: 200, netChange: 700,
+      warMedals: 2600, decksUsed: 16, eligible: true, reasons: [], capturedAt };
+    const close = { week: demo.week, trophies: candidate.trophies, capturedAt, source, era };
+    await page.route("**/api/legendary-awards?*", r => r.fulfill({json: {
+      enabled: true, official: false, recordSource: source, recordEra: era, weeks: [demo.week],
+      page: 0, totalWeeks: 1, nextCollectionAt: new Date(cutoff + 7 * 86_400_000 + 6 * 3_600_000).toISOString(),
+      result: { cycle: {week: demo.week, closesAt: new Date(cutoff).toISOString(), status: "COMPLETE",
+        recordSource: source, recordEra: era, official: false, winnerTag: winner.tag},
+        candidates: [candidate] },
+    }}));
+    await page.route("**/api/ladder/timeline?*", r => r.fulfill({json: {
+      tag: winner.tag, members, start: new Date(start).toISOString(), end: new Date(cutoff - 1).toISOString(),
+      points, closings: [close], clanClimb: {firstAt: points[0].capturedAt, lastAt: capturedAt,
+        compared: ranking.length, ranking, leaders: ranking.slice(0, 1)},
+    }}));
+    demo.highlights[0].result = metric(3200, {reason: "decks=16"});
+    demo.highlights[1].result = metric(486, {period: {basis: "WEEKLY_PEAK_COUNTER_UTC",
+      from: "2026-10-04T21:00:00Z", to: "2026-10-11T21:00:00Z"}});
+    await page.route("**/api/recommendations/awards/" + demo.week, r => r.fulfill({json: {
+      awards: demo.highlights.map(evidence => ({title: evidence.title, evidence})),
+    }}));
+    const observedDecks = [[4,3,0,4,null], [4,1,2,4,3], [4,4,null,4,0], [4,2,0,4,4]];
+    await page.route("**/api/wars/season", r => r.fulfill({json: {
+      start: new Date(start).toISOString().slice(0,10), latestPeriod: 6,
+      days: observedDecks.map((decks, i) => {
+        const at = new Date(start + (3 + i) * 86_400_000 + (19 * 60 + 20) * 60_000).toISOString();
+        return {period: 3+i, type: "warDay", capturedAt: at, rosterAt: at,
+          members: members.map((p, j) => ({...p, decks: decks[j]}))};
+      }),
+    }}));
     await page.route("**/api/analytics", r => r.fulfill({json:demo}));
     await page.route("**/api/analytics/players/*", r => r.fulfill({json:demo.players.find(p => decodeURIComponent(new URL(r.request().url()).pathname).endsWith(p.tag))}));
     await page.route(/\/api\/wars\/\d+$/, r => {
@@ -947,27 +1003,47 @@ test.describe("galeria README", () => {
       });
       await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.mouse.move(0, 0);
+      if (name !== "ladder") await page.mouse.move(0, 0);
+      const bounds: Record<string, [string, string]> = {
+        awards: [".awards-four", ".awards-four"],
+        ladder: [".ladder-controls", ".ladder-plot-panel"],
+        "war-season": [".season-console", ".season-matrix"],
+      };
       let clip;
-      if (name === "awards") {
-        const charts = (await page.locator(".weekly-evolution").boundingBox())!;
-        const awards = (await page.locator(".overview > .awards").boundingBox())!;
-        clip = {x:charts.x,y:charts.y,width:charts.width,height:awards.y+awards.height-charts.y};
+      if (bounds[name]) {
+        const [first, last] = bounds[name];
+        const a = await page.locator(first).boundingBox(), b = await page.locator(last).boundingBox();
+        if (!a || !b) throw new Error("Área da captura ausente: " + name);
+        const offset = await page.evaluate(() => scrollY);
+        clip = {x: a.x, y: a.y + offset, width: a.width, height: b.y + b.height - a.y};
       }
       await page.screenshot({path:`../docs/screenshots/readme/${name}.png`,animations:"disabled",fullPage:!!clip,clip});
     };
     for (const [name, route] of [
-      ["overview", "/"],
-      ["war-comparison", "/comparativo"],
-      ["candidates", "/recomendacoes"],
-      ["player-profile", "/membros/%23P01"],
-      ["awards", "/"],
+      ["overview", "/"], ["war-comparison", "/comparativo"], ["candidates", "/recomendacoes"],
+      ["player-profile", "/membros/%23P01"], ["awards", "/premiacoes"],
+      ["ladder", "/premiacoes/fantasma-lendario"], ["war-season", "/guerra-da-temporada"],
     ]) {
       if (process.env.README_SCREENSHOT_NAMES && !process.env.README_SCREENSHOT_NAMES.split(",").includes(name)) continue;
-      if (name === "awards") await page.setViewportSize({width:1920,height:1400});
+      await page.setViewportSize({width: name === "awards" ? 1800 : 1440, height: 1100});
       await page.goto(route);
       await expect(page.locator("main h1")).toBeVisible();
       await expect(page.locator("main")).not.toContainText("Carregando registros…");
+      if (name === "awards") {
+        await expect(page.locator(".awards-four")).toContainText("11.200");
+        await expect(page.locator(".awards-four")).toContainText("486 doações");
+      }
+      if (name === "ladder") {
+        await page.getByRole("link", {name: "Ver trajetória"}).first().click();
+        await expect(page.locator(".ladder-page")).toContainText("O losango dourado marca");
+        await page.locator(".ladder-chart circle").nth(points.findIndex(p => p.trophies === 11320)).hover();
+        await expect(page.locator(".ladder-tooltip")).toContainText("11.320 troféus");
+      }
+      if (name === "war-season") {
+        await page.locator(".season-matrix summary").click();
+        await page.locator(".season-matrix").getByRole("checkbox").check();
+        await expect(page.locator(".season-matrix tbody tr")).toHaveCount(3);
+      }
       if (name === "war-comparison") await expect(page.locator(".comparison-table tbody tr").first()).toBeVisible();
       if (name === "candidates") await expect(page.locator(".prospect-card").first()).toBeVisible();
       if (name === "war-comparison" || name === "candidates") {
@@ -976,7 +1052,10 @@ test.describe("galeria README", () => {
       }
       await capture(name);
     }
-    if (process.env.README_SCREENSHOT_NAMES) { expect(errors).toEqual([]); return; }
+    if (process.env.README_SCREENSHOT_NAMES && !process.env.README_SCREENSHOT_NAMES.split(",").includes("metric-evidence")) {
+      expect(errors).toEqual([]);
+      return;
+    }
     await page.setViewportSize({width:1440,height:1100});
     await page.goto("/membros/%23P01");
     await page.getByRole("button", {name:/Média das últimas 4 guerras/}).first().click();
