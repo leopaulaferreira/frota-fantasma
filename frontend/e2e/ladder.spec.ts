@@ -71,3 +71,28 @@ test("maior subida abre a trajetória de cada líder e preserva o período", asy
   await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#BBB");
   await expect(page.getByLabel("Período",{exact:true})).toHaveValue("30");
 });
+
+test("card e ranking compartilham a referência de fechamento", async ({page}) => {
+  await page.route("**/api/auth/me", r => r.fulfill({json:{username:"viewer",roles:["VIEWER"]}}));
+  await page.route("**/api/ladder/timeline?*", r => {
+    const closing = new URL(r.request().url()).searchParams.get("climbReference") === "CLOSING";
+    const member = {tag:"#A", name:"Navegante", active:true};
+    const row = {...member, firstTrophies:closing ? 13500 : 13000, lastTrophies:13530};
+    const firstAt = closing ? "2026-12-14T02:49:00Z" : "2026-12-12T03:00:00Z";
+    const lastAt = "2026-12-19T02:14:00Z";
+    return r.fulfill({json:{tag:member.tag, members:[member], start:firstAt, end:lastAt,
+      points:[], closings:[], clanClimb:{firstAt,lastAt,compared:1,ranking:[row],leaders:[row]}}});
+  });
+  await page.goto("/ladder");
+  const card = page.locator(".ladder-totals article").last();
+  await expect(card).toContainText("+530 troféus");
+  await page.getByLabel("Referência da maior subida").selectOption("CLOSING");
+  await expect(card).toContainText("+30 troféus");
+  await page.locator(".clan-ranking summary").click();
+  const ranking = page.locator(".clan-ranking");
+  await expect(ranking.getByRole("columnheader",{name:"Fechamento"})).toBeVisible();
+  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.500","13.530","+30"]);
+  await page.getByLabel("Referência do ranking").selectOption("WEEK");
+  await expect(card).toContainText("+530 troféus");
+  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.000","13.530","+530"]);
+});

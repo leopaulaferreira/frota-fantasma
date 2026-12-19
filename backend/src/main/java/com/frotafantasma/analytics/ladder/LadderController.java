@@ -1,5 +1,8 @@
 package com.frotafantasma.analytics.ladder;
 import java.time.*;
+import java.time.temporal.TemporalAdjusters;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.*;
 import com.frotafantasma.analytics.config.ClashRoyaleProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,9 +33,12 @@ public class LadderController {
     public record Timeline(Instant start,Instant end,String tag,List<LadderDtos.Member> members,
                            List<Observation> points,List<Closing> closings,ClanClimb clanClimb) {}
 
+    public enum ClimbReference { PERIOD, WEEK, CLOSING }
+
     @GetMapping("/timeline")
     public Timeline timeline(@RequestParam(required=false) String tag,
                              @RequestParam(defaultValue="7") int days,
+                             @RequestParam(defaultValue="PERIOD") ClimbReference climbReference,
                              @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
         Instant now = clock.instant();
         if (!List.of(1,7,30,90).contains(days))
@@ -74,7 +80,12 @@ public class LadderController {
             where s.clan_tag=? and s.player_tag=? and s.captured_at>=? and s.captured_at<? order by s.captured_at
             """,(r,n)->new Closing(r.getString(1),r.getObject(2,LocalDate.class),r.getInt(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),
                 api.clanTag(),selected,begin,until);
-        return new Timeline(start,end,selected,members,points,closings,clanClimb(start,end));
+        ClanClimb climb = switch (climbReference) {
+            case PERIOD -> clanClimb(start, end);
+            case WEEK -> clanClimb(today.minusDays(6).atStartOfDay(LadderService.ZONE).toInstant(), now);
+            case CLOSING -> climbSinceClosing(today, now);
+        };
+        return new Timeline(start,end,selected,members,points,closings,climb);
     }
     private ClanClimb clanClimb(Instant start, Instant end) {
         return sql.query("""
@@ -101,18 +112,50 @@ public class LadderController {
             from first_run f cross join last_run l left join members m
               on m.first_id=f.run_id and m.last_id=l.run_id
             order by (m.last_trophies - m.first_trophies) desc, m.name,m.player_tag
-            """, rs -> {
-                if (!rs.next()) return new ClanClimb(null,null,0,List.of(),List.of());
-                Instant first = rs.getTimestamp(1).toInstant(), last = rs.getTimestamp(2).toInstant();
-                var members = new ArrayList<Climber>();
-                do {
-                    if (rs.getString(3) != null) members.add(new Climber(rs.getString(3),rs.getString(4),
-                            rs.getInt(5),rs.getInt(6)));
-                } while (rs.next());
-                int best = members.stream().mapToInt(Climber::gain).max().orElse(0);
-                var leaders = members.stream().filter(m -> best > 0 && m.gain() == best).toList();
-                return new ClanClimb(first,last,members.size(),leaders,members);
-            }, api.clanTag(), LadderRepository.ts(start), LadderRepository.ts(end));
+            """, this::readClimb, api.clanTag(), LadderRepository.ts(start), LadderRepository.ts(end));
+    }
+
+    private ClanClimb climbSinceClosing(LocalDate today, Instant now) {
+        LocalDate week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return sql.query("""
+            with baseline as (
+                select s.player_tag, s.trophies, s.captured_at
+                from legendary_snapshot s join legendary_cycle c using (clan_tag, week)
+                where s.clan_tag=? and s.week=? and c.record_source='WEEKLY_CLOSING'
+                  and s.captured_at<c.closes_at and s.trophies is not null
+            ), latest as (
+                select h.run_id, h.captured_at from clan_membership_history h
+                join clan c on c.id=h.clan_id join collection_run r on r.id=h.run_id
+                where c.tag=? and r.status='SUCCESS' and h.source='DIRECT_API'
+                  and h.captured_at>=? and h.captured_at<?
+                order by h.captured_at desc, h.run_id desc limit 1
+            ), members as (
+                select b.player_tag, h.name, b.trophies as initial, h.trophies as current
+                from latest l join clan_membership_history h on h.run_id=l.run_id
+                join player p on p.id=h.player_id join baseline b on b.player_tag=p.player_tag
+                where h.source='DIRECT_API' and h.trophies>=0
+            )
+            select (select max(captured_at) from baseline), (select captured_at from latest),
+                   m.player_tag, m.name, m.initial, m.current
+            from (values (1)) anchor(n) left join members m on true
+            order by (m.current-m.initial) desc, m.name, m.player_tag
+            """, this::readClimb, api.clanTag(), week, api.clanTag(),
+                LadderRepository.ts(week.atStartOfDay(LadderService.ZONE).toInstant()), LadderRepository.ts(now));
+    }
+
+    private ClanClimb readClimb(ResultSet rs) throws SQLException {
+        if (!rs.next()) return new ClanClimb(null,null,0,List.of(),List.of());
+        var first = rs.getTimestamp(1);
+        var last = rs.getTimestamp(2);
+        var members = new ArrayList<Climber>();
+        do {
+            if (rs.getString(3) != null) members.add(new Climber(rs.getString(3),rs.getString(4),
+                    rs.getInt(5),rs.getInt(6)));
+        } while (rs.next());
+        int best = members.stream().mapToInt(Climber::gain).max().orElse(0);
+        var leaders = members.stream().filter(m -> best > 0 && m.gain() == best).toList();
+        return new ClanClimb(first == null ? null : first.toInstant(), last == null ? null : last.toInstant(),
+                members.size(),leaders,members);
     }
     @GetMapping public History history(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
         if(to==null) to=clock.instant().atZone(LadderService.ZONE).toLocalDate();

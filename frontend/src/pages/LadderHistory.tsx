@@ -285,28 +285,48 @@ function Plot({
   );
 }
 
-function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag: string) => void }) {
+type ClimbReference = "PERIOD" | "WEEK" | "CLOSING";
+type ClimbControls = {
+  reference: ClimbReference;
+  period: string;
+  onReference: (reference: ClimbReference) => void;
+};
+
+function ClimbSelector({ reference, period, onReference, label }: ClimbControls & {label: string}) {
+  return <select aria-label={label} className="climb-selector"
+    value={period === "7" && reference === "PERIOD" ? "WEEK" : reference}
+    onChange={e => onReference(e.target.value as ClimbReference)}>
+    <option value="WEEK">Últimos 7 dias</option>
+    <option value="CLOSING">Desde o último fechamento</option>
+    {period !== "7" && <option value="PERIOD">Período do gráfico</option>}
+  </select>;
+}
+
+function ClanClimbCard({ climb, onSelect, ...controls }: { climb?: ClanClimb; onSelect: (tag: string) => void } & ClimbControls) {
   const leaders = climb?.leaders ?? [];
+  const closing = controls.reference === "CLOSING";
   return <article className="panel">
     <span className="ladder-stat-label"><TrendingUp size={19} aria-hidden="true" />Maior subida do clã</span>
+    <ClimbSelector {...controls} label="Referência da maior subida" />
     {leaders.length ? <>
       <strong>{signed(leaders[0].lastTrophies - leaders[0].firstTrophies)} troféus</strong>
       {leaders.length === 1 ? (
         <>
           <button className="climb-link" onClick={() => onSelect(leaders[0].tag)} aria-label={`Ver trajetória de ${leaders[0].name}`}>{leaders[0].name} ↗</button>
-          <small>{number.format(leaders[0].firstTrophies)} → {number.format(leaders[0].lastTrophies)}</small>
+          <small>{closing && "Fechamento: "}{number.format(leaders[0].firstTrophies)} → {closing && "Atual: "}{number.format(leaders[0].lastTrophies)}</small>
         </>
       ) : (
         <details>
           <summary>{leaders.length} membros empatados</summary>
           {leaders.map(player => (
             <button key={player.tag} className="climb-link" onClick={() => onSelect(player.tag)}>
-              {player.name} · {number.format(player.firstTrophies)} → {number.format(player.lastTrophies)}
+              {player.name} · {closing && "Fechamento: "}{number.format(player.firstTrophies)} → {closing && "Atual: "}{number.format(player.lastTrophies)}
             </button>
           ))}
         </details>
       )}
-    </> : <span>{!climb?.firstAt ? "Sem coletas de elenco no período." :
+    </> : <span>{!climb?.firstAt ? (closing ? "Sem captura válida no último fechamento." : "Sem coletas de elenco no período.") :
+      !climb.lastAt ? "Aguardando coleta de elenco após o fechamento." :
       climb.firstAt === climb.lastAt ? "Aguardando segunda leitura." :
       climb.compared === 0 ? "Nenhum membro com troféus nas duas coletas." : "Nenhuma subida no período."}</span>}
   </article>;
@@ -314,16 +334,19 @@ function ClanClimbCard({ climb, onSelect }: { climb?: ClanClimb; onSelect: (tag:
 
 type RankingDisclosure = { rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
 
-function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen }: {
+function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, ...controls }: {
   climb: ClanClimb; selectedTag: string; onSelect: (tag: string) => void;
-} & RankingDisclosure) {
+} & RankingDisclosure & ClimbControls) {
+  const closing = controls.reference === "CLOSING";
   let position = 0;
   let previous: number | null = null;
   return <details className="panel clan-ranking" open={rankingOpen} onToggle={e => setRankingOpen(e.currentTarget.open)}>
     <summary>Ranking de troféus do período · {climb.compared} membros</summary>
+    <ClimbSelector {...controls} label="Referência do ranking" />
+    {climb.compared > 0 ? <>
     <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt!)} e {dateTime(climb.lastAt!)} (São Paulo).</p>
     <div className="table-scroll"><table>
-      <thead><tr>{["Posição", "Membro", "Inicial", "Final", "Variação"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+      <thead><tr>{["Posição", "Membro", closing ? "Fechamento" : "Inicial", closing ? "Saldo atual" : "Final", "Variação"].map(label => <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{climb.ranking.map((p, i) => {
         const gain = p.lastTrophies - p.firstTrophies;
         if (gain !== previous) position = i + 1;
@@ -333,10 +356,11 @@ function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen
           <td>{number.format(p.firstTrophies)}</td><td>{number.format(p.lastTrophies)}</td><td>{signed(gain)}</td></tr>;
       })}</tbody>
     </table></div>
+    </> : <p>Nenhum membro com duas leituras comparáveis nesta referência.</p>}
   </details>;
 }
 
-function TrophyHistory({ data, onSelect, ...disclosure }: { data: History; onSelect: (tag: string) => void } & RankingDisclosure) {
+function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: History; onSelect: (tag: string) => void; controls: ClimbControls } & RankingDisclosure) {
   const [limit, setLimit] = useState(30);
   const [detail, setDetail] = useState("");
   const points = data.points;
@@ -395,9 +419,9 @@ function TrophyHistory({ data, onSelect, ...disclosure }: { data: History; onSel
         </> : (
         <Empty>Sem leituras de troféus deste membro no período.</Empty>
       )}
-        <ClanClimbCard climb={data.clanClimb} onSelect={onSelect} />
+        <ClanClimbCard {...controls} climb={data.clanClimb} onSelect={onSelect} />
       </div>
-      {data.clanClimb?.ranking?.length ? <ClanRanking {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
+      {data.clanClimb ? <ClanRanking {...controls} {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
       {(latest || data.closings.length > 0) && (
         <section className="panel ladder-plot-panel">
           <h2>
@@ -546,6 +570,8 @@ export function LadderHistory() {
   const params = new URLSearchParams({
     days: period === "custom" ? "7" : period,
   });
+  const [reference, setReference] = useState<ClimbReference>("PERIOD");
+  if (reference !== "PERIOD") params.set("climbReference", reference);
   if (tag) params.set("tag", tag);
   if (period === "custom" && from) params.set("from", from);
   if (period === "custom" && to) params.set("to", to);
@@ -623,7 +649,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
+        {q.data && <TrophyHistory controls={{reference, period, onReference: setReference}} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"

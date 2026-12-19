@@ -417,3 +417,6 @@ main .weekly-review-head {
 .member-war-chart figcaption span, .member-war-chart figcaption a { font-size: .85rem; }
 .overview-metric-link { text-decoration: none; }
 .overview-metric-link:hover .quality, .overview-metric-link:focus-visible .quality { color: var(--state-success); }
+
+.ladder-page .climb-selector { max-width: 100%; width: fit-content; min-width: 0; font-size: .8rem; }
+.clan-ranking[open] > .climb-selector { margin-top: 12px; }
