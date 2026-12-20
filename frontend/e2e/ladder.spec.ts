@@ -14,7 +14,10 @@ for (const empty of [false, true]) test(`Ladder: histórico ${empty ? "ausente" 
   const analyses = page.locator(".nav-group").filter({has:page.getByText("Análises",{exact:true})});
   await expect(analyses.getByRole("link",{name:"Evolução da Ladder"})).toHaveAttribute("aria-current","page");
   await expect(page.getByRole("heading", { name: "Evolução da Ladder" })).toBeVisible();
-  await expect(page.getByLabel("Período", {exact:true})).toHaveValue("7");
+  const period = page.getByRole("group", {name:"Período"});
+  await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
+  await expect(period.getByRole("button")).toHaveText(["Total","7 dias","14 dias","30 dias"]);
+  await period.getByRole("button",{name:"7 dias"}).click();
   const arena = page.locator(".ladder-arena-stage .heading-art");
   await expect(arena).toHaveAttribute("src", "/assets/royale/legendary-arena.png");
   await expect.poll(() => arena.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -63,36 +66,46 @@ test("maior subida abre a trajetória de cada líder e preserva o período", asy
         leaders:members.map(m=>({...m,firstTrophies:9100,lastTrophies:9420}))}}});
   });
   await page.goto("/ladder");
-  await page.getByLabel("Período",{exact:true}).selectOption("30");
+  await page.getByRole("button",{name:"30 dias",exact:true}).click();
   await expect(page.getByText("2 membros empatados")).toBeVisible();
   await page.getByText(/Ranking de troféus do período/).click();
   await expect(page.locator(".clan-ranking tbody tr td:first-child")).toHaveText(["1º","1º"]);
   await page.getByRole("button",{name:"Ver trajetória de BBB"}).click();
   await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#BBB");
-  await expect(page.getByLabel("Período",{exact:true})).toHaveValue("30");
+  await expect(page.getByRole("button",{name:"30 dias",exact:true})).toHaveAttribute("aria-pressed","true");
 });
 
 test("card e ranking compartilham a referência de fechamento", async ({page}) => {
   await page.route("**/api/auth/me", r => r.fulfill({json:{username:"viewer",roles:["VIEWER"]}}));
   await page.route("**/api/ladder/timeline?*", r => {
-    const closing = new URL(r.request().url()).searchParams.get("climbReference") === "CLOSING";
+    const reference = new URL(r.request().url()).searchParams.get("climbReference");
+    const starts: Record<string, number> = {CLOSING:13500, WEEK:13000, TWO_WEEKS:12900, THIRTY_DAYS:12700};
     const member = {tag:"#A", name:"Navegante", active:true};
-    const row = {...member, firstTrophies:closing ? 13500 : 13000, lastTrophies:13530};
-    const firstAt = closing ? "2026-12-14T02:49:00Z" : "2026-12-12T03:00:00Z";
+    const row = {...member, firstTrophies:starts[reference ?? ""], lastTrophies:13530};
+    const firstAt = reference === "CLOSING" ? "2026-12-14T02:49:00Z" : "2026-12-12T03:00:00Z";
     const lastAt = "2026-12-19T02:14:00Z";
     return r.fulfill({json:{tag:member.tag, members:[member], start:firstAt, end:lastAt,
       points:[], closings:[], clanClimb:{firstAt,lastAt,compared:1,ranking:[row],leaders:[row]}}});
   });
   await page.goto("/ladder");
   const card = page.locator(".ladder-totals article").last();
-  await expect(card).toContainText("+530 troféus");
-  await page.getByLabel("Referência da maior subida").selectOption("CLOSING");
+  const period = page.getByRole("group", {name:"Período"});
+  await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
   await expect(card).toContainText("+30 troféus");
   await page.locator(".clan-ranking summary").click();
   const ranking = page.locator(".clan-ranking");
   await expect(ranking.getByRole("columnheader",{name:"Fechamento"})).toBeVisible();
   await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.500","13.530","+30"]);
-  await page.getByLabel("Referência do ranking").selectOption("WEEK");
+  await expect(ranking.getByRole("combobox")).toHaveCount(0);
+  await expect(card.getByRole("combobox")).toHaveCount(0);
+  await period.getByRole("button",{name:"7 dias"}).click();
   await expect(card).toContainText("+530 troféus");
   await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.000","13.530","+530"]);
+  await period.getByRole("button",{name:"14 dias"}).click();
+  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","12.900","13.530","+630"]);
+  await period.getByRole("button",{name:"30 dias"}).click();
+  await expect(card).toContainText("+830 troféus");
+  await page.reload();
+  await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
+  await expect(card).toContainText("+30 troféus");
 });

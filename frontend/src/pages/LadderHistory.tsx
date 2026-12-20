@@ -285,36 +285,26 @@ function Plot({
   );
 }
 
-type ClimbReference = "PERIOD" | "WEEK" | "CLOSING";
-type ClimbControls = {
-  reference: ClimbReference;
-  period: string;
-  onReference: (reference: ClimbReference) => void;
-};
+type ClimbReference = "CLOSING" | "WEEK" | "TWO_WEEKS" | "THIRTY_DAYS" | "PERIOD";
+const periodOptions: { value: ClimbReference; label: string }[] = [
+  {value: "CLOSING", label: "Total"},
+  {value: "WEEK", label: "7 dias"},
+  {value: "TWO_WEEKS", label: "14 dias"},
+  {value: "THIRTY_DAYS", label: "30 dias"},
+  {value: "PERIOD", label: "Semana da disputa"},
+];
 
-function ClimbSelector({ reference, period, onReference, label }: ClimbControls & {label: string}) {
-  return <select aria-label={label} className="climb-selector"
-    value={period === "7" && reference === "PERIOD" ? "WEEK" : reference}
-    onChange={e => onReference(e.target.value as ClimbReference)}>
-    <option value="WEEK">Últimos 7 dias</option>
-    <option value="CLOSING">Desde o último fechamento</option>
-    {period !== "7" && <option value="PERIOD">Período do gráfico</option>}
-  </select>;
-}
-
-function ClanClimbCard({ climb, onSelect, ...controls }: { climb?: ClanClimb; onSelect: (tag: string) => void } & ClimbControls) {
+function ClanClimbCard({ climb, onSelect, closing }: { climb?: ClanClimb; onSelect: (tag: string) => void; closing: boolean }) {
   const leaders = climb?.leaders ?? [];
-  const closing = controls.reference === "CLOSING";
   return <article className="panel">
     <span className="ladder-stat-label"><TrendingUp size={19} aria-hidden="true" />Maior subida do clã</span>
-    <ClimbSelector {...controls} label="Referência da maior subida" />
     {leaders.length ? <>
       <strong>{signed(leaders[0].lastTrophies - leaders[0].firstTrophies)} troféus</strong>
       {leaders.length === 1 ? (
-        <>
+        <div className="climb-member">
           <button className="climb-link" onClick={() => onSelect(leaders[0].tag)} aria-label={`Ver trajetória de ${leaders[0].name}`}>{leaders[0].name} ↗</button>
           <small>{closing && "Fechamento: "}{number.format(leaders[0].firstTrophies)} → {closing && "Atual: "}{number.format(leaders[0].lastTrophies)}</small>
-        </>
+        </div>
       ) : (
         <details>
           <summary>{leaders.length} membros empatados</summary>
@@ -334,15 +324,14 @@ function ClanClimbCard({ climb, onSelect, ...controls }: { climb?: ClanClimb; on
 
 type RankingDisclosure = { rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
 
-function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, ...controls }: {
+function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, closing }: {
   climb: ClanClimb; selectedTag: string; onSelect: (tag: string) => void;
-} & RankingDisclosure & ClimbControls) {
-  const closing = controls.reference === "CLOSING";
+  closing: boolean;
+} & RankingDisclosure) {
   let position = 0;
   let previous: number | null = null;
   return <details className="panel clan-ranking" open={rankingOpen} onToggle={e => setRankingOpen(e.currentTarget.open)}>
     <summary>Ranking de troféus do período · {climb.compared} membros</summary>
-    <ClimbSelector {...controls} label="Referência do ranking" />
     {climb.compared > 0 ? <>
     <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt!)} e {dateTime(climb.lastAt!)} (São Paulo).</p>
     <div className="table-scroll"><table>
@@ -360,7 +349,7 @@ function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen
   </details>;
 }
 
-function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: History; onSelect: (tag: string) => void; controls: ClimbControls } & RankingDisclosure) {
+function TrophyHistory({ data, onSelect, closingMode, ...disclosure }: { data: History; onSelect: (tag: string) => void; closingMode: boolean } & RankingDisclosure) {
   const [limit, setLimit] = useState(30);
   const [detail, setDetail] = useState("");
   const points = data.points;
@@ -380,10 +369,12 @@ function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: Hist
     ? [...days.values()].map((group) => group[group.length - 1])
     : points;
   const readings = daily && detail ? (days.get(detail) ?? []) : points;
-  const delta =
-    points.length > 1
-      ? signed(points[points.length - 1].trophies - points[0].trophies)
-      : "—";
+  const baseline = closingMode
+    ? data.closings.find(c => c.source === "WEEKLY_CLOSING" && c.capturedAt === data.clanClimb?.firstAt)
+    : points[0];
+  const delta = latest && baseline && latest.capturedAt !== baseline.capturedAt
+    ? signed(latest.trophies - baseline.trophies)
+    : "—";
   return (
     <>
       <div className="ladder-totals">
@@ -399,11 +390,11 @@ function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: Hist
           <article className="panel">
             <span className="ladder-stat-label">
               <TrendingUp aria-hidden="true" size={19} />
-              Variação entre leituras
+              {closingMode ? "Saldo desde o fechamento" : "Variação entre leituras"}
             </span>
             <strong>{delta}</strong>
             <small>
-              {points.length === 1
+              {closingMode && !baseline ? "Sem fechamento válido para este membro." : points.length === 1
                 ? `Uma única leitura em ${dateTime(latest.capturedAt)}`
                 : `De ${dateTime(points[0].capturedAt)} até ${dateTime(latest.capturedAt)} · ${points.length} leituras`}
             </small>
@@ -419,9 +410,9 @@ function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: Hist
         </> : (
         <Empty>Sem leituras de troféus deste membro no período.</Empty>
       )}
-        <ClanClimbCard {...controls} climb={data.clanClimb} onSelect={onSelect} />
+        <ClanClimbCard closing={closingMode} climb={data.clanClimb} onSelect={onSelect} />
       </div>
-      {data.clanClimb ? <ClanRanking {...controls} {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
+      {data.clanClimb ? <ClanRanking closing={closingMode} {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
       {(latest || data.closings.length > 0) && (
         <section className="panel ladder-plot-panel">
           <h2>
@@ -562,19 +553,16 @@ function TrophyHistory({ data, onSelect, controls, ...disclosure }: { data: Hist
 export function LadderHistory() {
   const [search] = useSearchParams();
   const [tag, setTag] = useState(search.get("tag") || "");
-  const [period, setPeriod] = useState(
-    search.has("from") && search.has("to") ? "custom" : "7",
-  );
+  const historical = search.has("from") && search.has("to");
+  const [reference, setReference] = useState<ClimbReference>(historical ? "PERIOD" : "CLOSING");
   const [from, setFrom] = useState(search.get("from") || "");
   const [to, setTo] = useState(search.get("to") || "");
-  const params = new URLSearchParams({
-    days: period === "custom" ? "7" : period,
-  });
-  const [reference, setReference] = useState<ClimbReference>("PERIOD");
-  if (reference !== "PERIOD") params.set("climbReference", reference);
+  const days = reference === "TWO_WEEKS" ? "14" : reference === "THIRTY_DAYS" ? "30" : "7";
+  const params = new URLSearchParams({days, climbReference: reference});
+  if (reference === "CLOSING") params.set("sinceClosing", "true");
   if (tag) params.set("tag", tag);
-  if (period === "custom" && from) params.set("from", from);
-  if (period === "custom" && to) params.set("to", to);
+  if (reference === "PERIOD" && from) params.set("from", from);
+  if (reference === "PERIOD" && to) params.set("to", to);
   const q = useApi<History>("/ladder/timeline?" + params, 60000);
   const [rankingOpen, setRankingOpen] = useState(false);
   const [showRuns, setShowRuns] = useState(false);
@@ -599,21 +587,16 @@ export function LadderHistory() {
             ))}
           </select>
         </label>
-        <label>
-          Período{" "}
-          <select
-            aria-label="Período"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-          >
-            <option value="1">24 horas</option>
-            <option value="7">7 dias</option>
-            <option value="30">30 dias</option>
-            <option value="90">90 dias</option>
-            <option value="custom">Personalizado</option>
-          </select>
-        </label>
-        {period === "custom" && (
+        <fieldset className="ladder-period">
+          <legend>Período</legend>
+          <div className="ladder-period-options">
+            {periodOptions.filter(option => historical || option.value !== "PERIOD").map(option => (
+              <button key={option.value} type="button" aria-pressed={reference === option.value}
+                onClick={() => setReference(option.value)}>{option.label}</button>
+            ))}
+          </div>
+        </fieldset>
+        {reference === "PERIOD" && (
           <>
             <label>
               De{" "}
@@ -638,7 +621,7 @@ export function LadderHistory() {
       </div>
       {search.get("week") &&
         tag === search.get("tag") &&
-        period === "custom" &&
+        reference === "PERIOD" &&
         from === search.get("from") &&
         to === search.get("to") && (
           <p className="callout">
@@ -649,7 +632,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory controls={{reference, period, onReference: setReference}} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
+        {q.data && <TrophyHistory closingMode={reference === "CLOSING"} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"

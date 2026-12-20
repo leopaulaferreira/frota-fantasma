@@ -33,15 +33,16 @@ public class LadderController {
     public record Timeline(Instant start,Instant end,String tag,List<LadderDtos.Member> members,
                            List<Observation> points,List<Closing> closings,ClanClimb clanClimb) {}
 
-    public enum ClimbReference { PERIOD, WEEK, CLOSING }
+    public enum ClimbReference { PERIOD, WEEK, TWO_WEEKS, THIRTY_DAYS, CLOSING }
 
     @GetMapping("/timeline")
     public Timeline timeline(@RequestParam(required=false) String tag,
                              @RequestParam(defaultValue="7") int days,
                              @RequestParam(defaultValue="PERIOD") ClimbReference climbReference,
+                             @RequestParam(defaultValue="false") boolean sinceClosing,
                              @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) {
         Instant now = clock.instant();
-        if (!List.of(1,7,30,90).contains(days))
+        if (!List.of(1,7,14,30,90).contains(days))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Período inválido");
         LocalDate today = now.atZone(LadderService.ZONE).toLocalDate();
         LocalDate last = to == null ? today : to;
@@ -51,6 +52,19 @@ public class LadderController {
         Instant start = days==1 && from==null && to==null ? now.minus(Duration.ofDays(1))
                 : first.atStartOfDay(LadderService.ZONE).toInstant();
         Instant end = last.equals(today) ? now : last.plusDays(1).atStartOfDay(LadderService.ZONE).toInstant();
+        ClanClimb climb = switch (climbReference) {
+            case PERIOD -> clanClimb(start, end);
+            case WEEK -> recentClimb(today, now, 7);
+            case TWO_WEEKS -> recentClimb(today, now, 14);
+            case THIRTY_DAYS -> recentClimb(today, now, 30);
+            case CLOSING -> climbSinceClosing(today, now);
+        };
+        if (sinceClosing) {
+            if (climbReference != ClimbReference.CLOSING || from != null || to != null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Período de fechamento inválido");
+            start = climb.firstAt() != null ? climb.firstAt()
+                    : today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(LadderService.ZONE).toInstant();
+        }
         var members = sql.query("""
             select p.player_tag,p.name,coalesce(p.active and c.tag=?,false) active from player p
             left join clan c on c.id=p.clan_id
@@ -80,13 +94,13 @@ public class LadderController {
             where s.clan_tag=? and s.player_tag=? and s.captured_at>=? and s.captured_at<? order by s.captured_at
             """,(r,n)->new Closing(r.getString(1),r.getObject(2,LocalDate.class),r.getInt(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),
                 api.clanTag(),selected,begin,until);
-        ClanClimb climb = switch (climbReference) {
-            case PERIOD -> clanClimb(start, end);
-            case WEEK -> clanClimb(today.minusDays(6).atStartOfDay(LadderService.ZONE).toInstant(), now);
-            case CLOSING -> climbSinceClosing(today, now);
-        };
         return new Timeline(start,end,selected,members,points,closings,climb);
     }
+    private ClanClimb recentClimb(LocalDate today, Instant now, int days) {
+        Instant start = today.minusDays(days - 1).atStartOfDay(LadderService.ZONE).toInstant();
+        return clanClimb(start, now);
+    }
+
     private ClanClimb clanClimb(Instant start, Instant end) {
         return sql.query("""
             with collections as (
