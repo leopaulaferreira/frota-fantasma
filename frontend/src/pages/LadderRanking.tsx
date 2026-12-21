@@ -6,7 +6,7 @@ import { mondayOf, shiftWeek } from "../lib/weeks";
 export type Climber = { tag: string; name: string; firstTrophies: number; lastTrophies: number; peakTrophies?: number | null };
 export type IncompleteClimb = Omit<Climber, "firstTrophies" | "lastTrophies"> & { firstTrophies: number | null; lastTrophies: number | null };
 type TableProps = { rows: Climber[]; unranked: IncompleteClimb[]; selectedTag: string; onSelect: (tag: string) => void; closing: boolean };
-type WarCell = { medals?: number | null; decks?: number | null; status: string; detail?: string; highlight?: "eligible" | "goal" };
+type WarCell = { medals?: number | null; decks?: number | null; status: string; detail?: string; highlight?: "eligible" | "goal" | "missed" };
 const number = new Intl.NumberFormat("pt-BR");
 
 function Table({ rows, unranked, selectedTag, onSelect, closing, war, fallback }: TableProps & {
@@ -22,7 +22,7 @@ function Table({ rows, unranked, selectedTag, onSelect, closing, war, fallback }
       if (gain !== previous) position = i + 1;
       previous = gain;
       const entry = war.get(p.tag);
-      return <tr key={p.tag} className={entry?.highlight === "eligible" ? "ladder-eligible" : undefined} aria-current={p.tag === selectedTag ? "true" : undefined}>
+      return <tr key={p.tag} className={entry?.highlight && `ladder-${entry.highlight}`} aria-current={p.tag === selectedTag ? "true" : undefined}>
         <td>{gain == null ? "—" : position + "º"}</td>
         <th scope="row"><button className="climb-link" aria-label={`Ver trajetória de ${p.name}`} onClick={() => onSelect(p.tag)}>{p.name} ↗</button></th>
         <td>{p.firstTrophies == null ? "—" : number.format(p.firstTrophies)}</td><td>{p.lastTrophies == null ? "—" : number.format(p.lastTrophies)}</td>
@@ -30,7 +30,7 @@ function Table({ rows, unranked, selectedTag, onSelect, closing, war, fallback }
         <td>{p.peakTrophies == null ? "—" : number.format(p.peakTrophies)}</td>
         <td>{entry?.medals == null ? "—" : number.format(entry.medals)}</td>
         <td>{entry?.decks == null ? "—" : entry.decks + "/16"}</td>
-        <td className="ladder-war-status"><span className={entry?.highlight ? "ladder-met-goal" : undefined}>
+        <td className="ladder-war-status"><span>
           {entry?.highlight === "eligible" && <Check size={14} aria-hidden="true" />}
           {entry?.status ?? fallback}</span>
           {entry?.detail && <small>{entry.detail}</small>}</td>
@@ -51,8 +51,10 @@ function ClosedRanking({ week, ...table }: TableProps & { week: string }) {
       : !complete ? (result?.cycle.finalizedAt ? "Sem resultado" : "Apuração pendente")
       : met ? "Meta atingida · fora da disputa"
       : c.warMedals == null || c.decksUsed == null ? "Sem confirmação" : "Meta não atingida";
+    const missed = complete && c.warMedals != null && c.decksUsed != null && !met;
     entries.set(c.tag, { medals: c.warMedals, decks: c.decksUsed, status,
-      highlight: complete && c.eligible ? "eligible" : undefined, detail: complete && !c.eligible && (met || c.warMedals == null || c.decksUsed == null) ? c.reasons.join(" · ") : undefined });
+      highlight: complete && c.eligible ? "eligible" : missed ? "missed" : undefined,
+      detail: complete && !c.eligible && (met || c.warMedals == null || c.decksUsed == null) ? c.reasons.join(" · ") : undefined });
   }
   const fallback = query.isLoading ? "Carregando…" : complete ? "Fora do elenco do fechamento" : "Sem apuração";
   const unavailable = query.isError && !(query.error instanceof ApiError && query.error.status === 404);

@@ -150,6 +150,10 @@ test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async 
   await expect(rows.nth(3)).toContainText("Sem superação positiva");
   await expect(rows.nth(1)).toHaveClass(/ladder-eligible/);
   await expect(rows.nth(2)).toHaveClass(/ladder-eligible/);
+  await expect(rows.nth(0)).toHaveClass(/ladder-missed/);
+  await expect(rows.nth(3)).not.toHaveClass(/ladder-missed|ladder-eligible/);
+  await expect(rows.nth(0).locator("td").first()).toHaveCSS("background-color", "rgb(59, 49, 38)");
+  await expect(rows.nth(2).locator("td").first()).toHaveCSS("background-color", "rgb(35, 75, 62)");
   await expect(rows.nth(2)).toHaveAttribute("aria-current","true");
   await expect(rows.nth(2).locator("td").first()).not.toHaveCSS("box-shadow","none");
   await expect(page.locator(".clan-ranking tr.ladder-eligible")).toHaveCount(2);
@@ -157,5 +161,5 @@ test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async 
   await expect(rows.nth(0)).toContainText("Meta de guerra atingida");
   await expect(rows.nth(1)).toContainText("Sem leitura");
   await expect(rows.nth(3)).toContainText("0/16");
-  await expect(page.locator(".clan-ranking tr.ladder-eligible")).toHaveCount(0);
+  await expect(page.locator(".clan-ranking tr:is(.ladder-eligible, .ladder-missed)")).toHaveCount(0);
 });
