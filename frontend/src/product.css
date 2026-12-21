@@ -328,11 +328,15 @@ main .war-today .page-masthead, main .war-today .panel { margin: 0; }
 .war-group h2 svg { color: var(--group-color); }
 .war-count { margin-left: auto; font-weight: 650; }
 .war-group .war-count { color: var(--group-color); }
-.war-today-list { list-style: none; margin: 0; padding: 0; }
-.war-group .war-today-list { padding: 0 18px; }
-.war-today-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: 10px 0; border-top: 1px solid var(--border); }
-.war-today-list a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.war-day-points { color: var(--text-secondary); text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.war-day-table { width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.war-day-table :is(th, td) { padding: 9px 8px; vertical-align: middle; }
+.war-day-table tr > :first-child { padding-left: 16px; }
+.war-day-table tr > :last-child { padding-right: 16px; }
+.war-day-table tr > :not(:first-child) { text-align: right; white-space: nowrap; width: 1%; }
+.war-day-table thead th { color: var(--text-secondary); background: #132730; font-size: .72rem; }
+.war-day-table tbody th { background: transparent; white-space: normal; overflow-wrap: anywhere; font: inherit; letter-spacing: normal; }
+.war-day-table tbody :is(th, td) { border-top: 1px solid var(--border); }
+.war-day-table tbody td[aria-label] { color: var(--text-secondary); }
 .war-deck-score { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: .85rem; }
 .war-deck-pips { display: inline-flex; gap: 3px; }
 .war-deck-pips i { width: 8px; height: 12px; border: 1px solid #637e88; border-radius: 2px; transform: skew(-7deg); }

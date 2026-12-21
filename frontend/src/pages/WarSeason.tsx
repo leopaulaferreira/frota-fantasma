@@ -57,30 +57,40 @@ const collectionDate = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function DeckList({ rows }: { rows: DeckRow[] }) {
+  if (!rows.length) return null;
   return (
-    <ul className="war-today-list">
-      {rows.map((row) => (
-        <li key={row.tag}>
-          <Link to={`/membros/${tagPath(row.tag)}`}>{row.name}</Link>
-          <span className="war-day-points">
-            {row.dailyPoints == null ? "Pontos indisponíveis" : `${row.dailyPoints.toLocaleString("pt-BR")} pts no dia`}
-          </span>
-          <span className="war-deck-score">
-            {row.decks !== null && (
-              <span className="war-deck-pips" aria-hidden="true">
-                {[1, 2, 3, 4].map((slot) => (
-                  <i
-                    key={slot}
-                    className={slot <= row.decks! ? "used" : undefined}
-                  />
-                ))}
-              </span>
-            )}
-            {row.decks === null ? "Sem leitura" : `${row.decks} / 4`}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <table className="war-day-table">
+      <thead>
+        <tr>
+          <th scope="col">Membro</th>
+          <th scope="col">Pontos</th>
+          <th scope="col">Decks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(row => (
+          <tr key={row.tag}>
+            <th scope="row"><Link to={`/membros/${tagPath(row.tag)}`}>{row.name}</Link></th>
+            <td aria-label={row.dailyPoints == null ? "Pontos indisponíveis" : undefined}
+              title={row.dailyPoints == null ? "Pontos indisponíveis" : undefined}>
+              {row.dailyPoints == null ? "—" : pointsFormat.format(row.dailyPoints)}
+            </td>
+            <td>
+              {row.decks === null ? "Sem leitura" : (
+                <span className="war-deck-score">
+                  <span className="war-deck-pips" aria-hidden="true">
+                    {[1, 2, 3, 4].map(slot => (
+                      <i key={slot} className={slot <= row.decks! ? "used" : undefined} />
+                    ))}
+                  </span>
+                  {row.decks} / 4
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
