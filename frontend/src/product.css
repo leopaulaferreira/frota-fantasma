@@ -305,9 +305,14 @@ main details.ladder-monitor[open] { padding-bottom: 16px; }
 .ladder-totals article > strong { align-self: start; }
 .climb-member { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
 .climb-member .climb-link { min-height: 26px; max-width: 100%; overflow-wrap: anywhere; padding: 2px 0; text-align: start; }
+.clan-ranking .ladder-period { width: fit-content; }
+.ladder-war-status small { display: block; max-width: 28ch; color: var(--text-secondary); font-weight: 400; }
+.ladder-met-goal { color: var(--state-success); font-weight: 650; }
 .clan-ranking summary { cursor: pointer; font-weight: 600; }
 .ladder-page .clan-ranking:not([open]) { justify-self: start; max-width: 100%; padding: 0; background: transparent; }
 main .clan-ranking:not([open]) > summary { padding: 3px 8px; color: var(--text-secondary); }
+.clan-ranking .ladder-eligible > * { background-color: rgba(130, 219, 201, .065); }
+.ladder-eligible .ladder-met-goal { display: inline-flex; align-items: center; gap: .3rem; }
 .clan-ranking tr[aria-current="true"] > * { background: rgba(130, 219, 201, .12); }
 .clan-ranking tr[aria-current="true"] > :first-child { box-shadow: inset 3px 0 #82dbc9; }
 

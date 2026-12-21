@@ -2,18 +2,20 @@ import { useEffect, useId, useRef, useState } from "react";
 import { TrendingUp, Mountain, CalendarDays, Activity } from "lucide-react";
 import { artInteraction } from "../components/royale";
 import { Link, useSearchParams } from "react-router-dom";
+import { LadderRankingTable, type Climber, type IncompleteClimb } from "./LadderRanking";
+import { mondayOf, shiftWeek } from "../lib/weeks";
 import { Heading, QueryState, Empty } from "../components/ui";
 import { useApi, date } from "../lib/api";
 
 type Point = { capturedAt: string; trophies: number; source: string };
 type Closing = Point & { week: string; era: string };
-type Climber = { tag: string; name: string; firstTrophies: number; lastTrophies: number };
 type ClanClimb = {
   firstAt: string | null;
   lastAt: string | null;
   compared: number;
   leaders: Climber[];
   ranking: Climber[];
+  unranked?: IncompleteClimb[];
 };
 type History = {
   clanClimb?: ClanClimb;
@@ -322,30 +324,22 @@ function ClanClimbCard({ climb, onSelect, closing }: { climb?: ClanClimb; onSele
   </article>;
 }
 
-type RankingDisclosure = { rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
+type RankingDisclosure = { periodLabel: string; live: boolean; setLive: (live: boolean) => void; week: string; historical: boolean; rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
 
-function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, closing }: {
+function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, closing, week, historical, live, setLive, periodLabel }: {
   climb: ClanClimb; selectedTag: string; onSelect: (tag: string) => void;
   closing: boolean;
 } & RankingDisclosure) {
-  let position = 0;
-  let previous: number | null = null;
+  const unranked = climb.unranked ?? [];
+  const total = climb.compared + unranked.length;
   return <details className="panel clan-ranking" open={rankingOpen} onToggle={e => setRankingOpen(e.currentTarget.open)}>
-    <summary>Ranking de troféus do período · {climb.compared} membros</summary>
-    {climb.compared > 0 ? <>
-    <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt!)} e {dateTime(climb.lastAt!)} (São Paulo).</p>
-    <div className="table-scroll"><table>
-      <thead><tr>{["Posição", "Membro", closing ? "Fechamento" : "Inicial", closing ? "Saldo atual" : "Final", "Variação"].map(label => <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{climb.ranking.map((p, i) => {
-        const gain = p.lastTrophies - p.firstTrophies;
-        if (gain !== previous) position = i + 1;
-        previous = gain;
-        return <tr key={p.tag} aria-current={p.tag === selectedTag ? "true" : undefined}><td>{position}º</td>
-          <th scope="row"><button className="climb-link" aria-label={`Ver trajetória de ${p.name}`} onClick={() => onSelect(p.tag)}>{p.name} ↗</button></th>
-          <td>{number.format(p.firstTrophies)}</td><td>{number.format(p.lastTrophies)}</td><td>{signed(gain)}</td></tr>;
-      })}</tbody>
-    </table></div>
-    </> : <p>Nenhum membro com duas leituras comparáveis nesta referência.</p>}
+    <summary>Ranking de troféus do período · {periodLabel} · {total} membros</summary>
+    {total > 0 ? <>
+    {climb.firstAt && climb.lastAt && climb.firstAt !== climb.lastAt && <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt)} e {dateTime(climb.lastAt)} (São Paulo).</p>}
+    {unranked.length > 0 && <p className="muted">{climb.compared} com variação calculada · {unranked.length} sem duas leituras comparáveis.</p>}
+    {rankingOpen && <LadderRankingTable rows={climb.ranking} unranked={unranked} selectedTag={selectedTag} onSelect={onSelect}
+      closing={closing} week={week} historical={historical} live={live} setLive={setLive} />}
+    </> : <p>Nenhum membro observado neste período.</p>}
   </details>;
 }
 
@@ -564,7 +558,14 @@ export function LadderHistory() {
   if (reference === "PERIOD" && from) params.set("from", from);
   if (reference === "PERIOD" && to) params.set("to", to);
   const q = useApi<History>("/ladder/timeline?" + params, 60000);
-  const [rankingOpen, setRankingOpen] = useState(false);
+  const [live, setLive] = useState(false);
+  const [rankingOpen, setRankingOpen] = useState(!historical);
+  const disputeMonday = reference === "PERIOD" ? mondayOf(to) : "";
+  const isDispute = Boolean(disputeMonday);
+  const rankingEnd = q.data ? calendar.format(new Date(q.data.end)) : "";
+  const awardWeek = isDispute
+    ? (to === search.get("to") && search.get("week")) || shiftWeek(disputeMonday, 1)
+    : mondayOf(rankingEnd);
   const [showRuns, setShowRuns] = useState(false);
   return (
     <div className="ladder-page">
@@ -592,7 +593,7 @@ export function LadderHistory() {
           <div className="ladder-period-options">
             {periodOptions.filter(option => historical || option.value !== "PERIOD").map(option => (
               <button key={option.value} type="button" aria-pressed={reference === option.value}
-                onClick={() => setReference(option.value)}>{option.label}</button>
+                onClick={() => { setReference(option.value); setRankingOpen(true); }}>{option.label}</button>
             ))}
           </div>
         </fieldset>
@@ -632,7 +633,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory closingMode={reference === "CLOSING"} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
+        {q.data && <TrophyHistory periodLabel={periodOptions.find(o => o.value === reference)!.label} live={live} setLive={setLive} week={awardWeek} historical={isDispute} closingMode={reference === "CLOSING"} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"

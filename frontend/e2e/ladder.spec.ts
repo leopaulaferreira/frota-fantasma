@@ -68,7 +68,7 @@ test("maior subida abre a trajetória de cada líder e preserva o período", asy
   await page.goto("/ladder");
   await page.getByRole("button",{name:"30 dias",exact:true}).click();
   await expect(page.getByText("2 membros empatados")).toBeVisible();
-  await page.getByText(/Ranking de troféus do período/).click();
+  await expect(page.locator(".clan-ranking")).toHaveAttribute("open","");
   await expect(page.locator(".clan-ranking tbody tr td:first-child")).toHaveText(["1º","1º"]);
   await page.getByRole("button",{name:"Ver trajetória de BBB"}).click();
   await expect(page.getByLabel("Membro",{exact:true})).toHaveValue("#BBB");
@@ -81,31 +81,81 @@ test("card e ranking compartilham a referência de fechamento", async ({page}) =
     const reference = new URL(r.request().url()).searchParams.get("climbReference");
     const starts: Record<string, number> = {CLOSING:13500, WEEK:13000, TWO_WEEKS:12900, THIRTY_DAYS:12700};
     const member = {tag:"#A", name:"Navegante", active:true};
-    const row = {...member, firstTrophies:starts[reference ?? ""], lastTrophies:13530};
+    const row = {...member, firstTrophies:starts[reference ?? ""], lastTrophies:13530, peakTrophies:13600};
+    const newcomer = {tag:"#B", name:"Recém-chegado", firstTrophies:null,lastTrophies:8500,peakTrophies:8520};
     const firstAt = reference === "CLOSING" ? "2026-12-14T02:49:00Z" : "2026-12-12T03:00:00Z";
     const lastAt = "2026-12-19T02:14:00Z";
     return r.fulfill({json:{tag:member.tag, members:[member], start:firstAt, end:lastAt,
-      points:[], closings:[], clanClimb:{firstAt,lastAt,compared:1,ranking:[row],leaders:[row]}}});
+      points:[], closings:[], clanClimb:{firstAt,lastAt,compared:1,ranking:[row],unranked:[newcomer],leaders:[row]}}});
   });
   await page.goto("/ladder");
   const card = page.locator(".ladder-totals article").last();
   const period = page.getByRole("group", {name:"Período"});
   await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
   await expect(card).toContainText("+30 troféus");
-  await page.locator(".clan-ranking summary").click();
+  await expect(page.locator(".clan-ranking")).toHaveAttribute("open","");
   const ranking = page.locator(".clan-ranking");
   await expect(ranking.getByRole("columnheader",{name:"Fechamento"})).toBeVisible();
-  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.500","13.530","+30"]);
+  await expect(ranking.locator("tbody tr").first().locator("td:nth-child(-n+5)")).toHaveText(["1º","13.500","13.530","+30"]);
   await expect(ranking.getByRole("combobox")).toHaveCount(0);
   await expect(card.getByRole("combobox")).toHaveCount(0);
   await period.getByRole("button",{name:"7 dias"}).click();
   await expect(card).toContainText("+530 troféus");
-  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","13.000","13.530","+530"]);
+  await expect(ranking.locator("tbody tr").first().locator("td:nth-child(-n+5)")).toHaveText(["1º","13.000","13.530","+530"]);
   await period.getByRole("button",{name:"14 dias"}).click();
-  await expect(ranking.locator("tbody tr td")).toHaveText(["1º","12.900","13.530","+630"]);
+  await expect(ranking.locator("tbody tr").first().locator("td:nth-child(-n+5)")).toHaveText(["1º","12.900","13.530","+630"]);
   await period.getByRole("button",{name:"30 dias"}).click();
   await expect(card).toContainText("+830 troféus");
+  await expect(ranking.locator("summary")).toContainText("30 dias · 2 membros");
+  await expect(ranking.locator("tbody tr").first()).toContainText("13.600");
+  await expect(ranking.locator("tbody tr").last()).toContainText("Sem comparação");
+  await expect(ranking.locator("tbody tr").last()).toContainText("8.520");
   await page.reload();
   await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
   await expect(card).toContainText("+30 troféus");
+});
+
+test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async ({page}) => {
+  const members = [
+    { tag: "#A", name: "Primeiro da Ladder", firstTrophies: 10000, lastTrophies: 10500 },
+    { tag: "#B", name: "Vencedor da disputa", firstTrophies: 12520, lastTrophies: 12908 },
+    { tag: "#D", name: "Outro elegível", firstTrophies: 9000, lastTrophies: 9150 },
+    { tag: "#C", name: "Sem recorde", firstTrophies: 8000, lastTrophies: 8000 },
+  ];
+  await page.route("**/api/auth/me", r => r.fulfill({json:{username:"viewer",roles:["VIEWER"]}}));
+  await page.route("**/api/ladder/timeline?*", r => r.fulfill({json:{
+    tag:"#D", members, start:"2026-12-21T03:00:00Z", end:"2026-12-27T18:00:00Z", points:[], closings:[],
+    clanClimb:{firstAt:"2026-12-21T03:00:00Z",lastAt:"2026-12-27T18:00:00Z",compared:members.length,leaders:[members[0]],ranking:members},
+  }}));
+  await page.route("**/api/legendary-awards?week=2026-12-21", r => r.fulfill({json:{result:{
+    cycle:{week:"2026-12-21",status:"COMPLETE",winnerTag:"#B"}, candidates:[
+      {tag:"#D",warMedals:1800,decksUsed:16,eligible:true,reasons:[]},
+      {tag:"#B",warMedals:1650,decksUsed:16,eligible:true,reasons:[]},
+      {tag:"#C",warMedals:2000,decksUsed:16,eligible:false,reasons:["Sem superação positiva do recorde"]},
+      {tag:"#A",warMedals:900,decksUsed:4,eligible:false,reasons:["Menos de 1.600 medalhas na guerra"]},
+    ],
+  }}}));
+  await page.route("**/api/wars/current", r => r.fulfill({json:{
+    snapshot:{capturedAt:"2026-12-27T17:59:00Z",periodIndex:13,periodType:"warDay"},
+    race:{clan:{participants:[{tag:"#A",fame:1600,decksUsed:16},{tag:"#C",fame:0,decksUsed:0}]}},
+  }}));
+  await page.goto("/ladder");
+  await expect(page.locator(".clan-ranking")).toHaveAttribute("open","");
+  const rows = page.locator(".clan-ranking tbody tr");
+  await expect(rows.nth(0)).toContainText("Meta não atingida");
+  await expect(rows.nth(0)).toContainText("4/16");
+  await expect(rows.nth(1)).toContainText("1.650");
+  await expect(rows.nth(1)).toContainText("Vencedor");
+  await expect(rows.nth(2)).toContainText("Elegível");
+  await expect(rows.nth(3)).toContainText("Sem superação positiva");
+  await expect(rows.nth(1)).toHaveClass(/ladder-eligible/);
+  await expect(rows.nth(2)).toHaveClass(/ladder-eligible/);
+  await expect(rows.nth(2)).toHaveAttribute("aria-current","true");
+  await expect(rows.nth(2).locator("td").first()).not.toHaveCSS("box-shadow","none");
+  await expect(page.locator(".clan-ranking tr.ladder-eligible")).toHaveCount(2);
+  await page.getByRole("button",{name:"Semana em andamento"}).click();
+  await expect(rows.nth(0)).toContainText("Meta de guerra atingida");
+  await expect(rows.nth(1)).toContainText("Sem leitura");
+  await expect(rows.nth(3)).toContainText("0/16");
+  await expect(page.locator(".clan-ranking tr.ladder-eligible")).toHaveCount(0);
 });
