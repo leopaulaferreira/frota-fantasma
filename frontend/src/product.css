@@ -331,7 +331,8 @@ main .war-today .page-masthead, main .war-today .panel { margin: 0; }
 .war-today-list { list-style: none; margin: 0; padding: 0; }
 .war-group .war-today-list { padding: 0 18px; }
 .war-today-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: 10px 0; border-top: 1px solid var(--border); }
-.war-today-list a { overflow-wrap: anywhere; }
+.war-today-list a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.war-day-points { color: var(--text-secondary); text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .war-deck-score { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: .85rem; }
 .war-deck-pips { display: inline-flex; gap: 3px; }
 .war-deck-pips i { width: 8px; height: 12px; border: 1px solid #637e88; border-radius: 2px; transform: skew(-7deg); }

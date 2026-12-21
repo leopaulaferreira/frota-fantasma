@@ -60,6 +60,9 @@ function DeckList({ rows }: { rows: DeckRow[] }) {
       {rows.map((row) => (
         <li key={row.tag}>
           <Link to={`/membros/${tagPath(row.tag)}`}>{row.name}</Link>
+          <span className="war-day-points">
+            {row.dailyPoints == null ? "Pontos indisponíveis" : `${row.dailyPoints.toLocaleString("pt-BR")} pts no dia`}
+          </span>
           <span className="war-deck-score">
             {row.decks !== null && (
               <span className="war-deck-pips" aria-hidden="true">

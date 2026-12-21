@@ -1,5 +1,5 @@
 export type Member = { tag: string; name: string };
-export type DeckRow = Member & { decks: number | null };
+export type DeckRow = Member & { decks: number | null; dailyPoints?: number | null };
 
 const weekdays = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
 

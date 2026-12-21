@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
 
 test("abre no período da API e mantém elenco e leituras da semana selecionada", async ({ page }) => {
-  const sample = (period: number, tag: string, name: string, decks: number | null, capturedAt: string) =>
-    ({ period, type: "warDay", capturedAt, rosterAt: capturedAt, members: [{ tag, name, decks }] });
+  const sample = (period: number, tag: string, name: string, decks: number | null, capturedAt: string, dailyPoints: number | null = null) =>
+    ({ period, type: "warDay", capturedAt, rosterAt: capturedAt, members: [{ tag, name, decks, dailyPoints }] });
   const season = {
     start: "2026-12-07", latestPeriod: 10,
     days: [
       sample(3, "#A", "Primeiro membro", 0, "2026-12-10T18:00:00Z"),
-      sample(4, "#A", "Primeiro membro", 4, "2026-12-12T04:00:00Z"),
+      sample(4, "#A", "Primeiro membro", 4, "2026-12-12T04:00:00Z", 700),
       sample(6, "#B", "Outro membro", null, "2026-12-14T03:15:00Z"),
-      sample(10, "#C", "Novo membro", 2, "2026-12-17T18:20:00Z"),
+      sample(10, "#C", "Novo membro", 2, "2026-12-17T18:20:00Z", 350),
     ],
   };
-  season.days[0].members.push({ tag: "#D", name: "Membro recorrente", decks: 2 });
-  season.days[1].members.push({ tag: "#D", name: "Membro recorrente", decks: 0 });
+  season.days[0].members.push({ tag: "#D", name: "Membro recorrente", decks: 2, dailyPoints: null });
+  season.days[1].members.push({ tag: "#D", name: "Membro recorrente", decks: 0, dailyPoints: 0 });
   await page.route("**/api/auth/me", r => r.fulfill({json:{username:"teste",roles:["ADMIN"]}}));
   await page.route("**/api/wars/season", r => r.fulfill({json:season}));
   await page.goto("/guerra-de-hoje");
@@ -21,6 +21,7 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(page.getByRole("link",{name:"Novo membro"})).toBeVisible();
   const cards = page.locator(".war-today-groups > section");
   await expect(cards.locator("h2")).toHaveText([/Concluíram os ataques/, /Uso parcial de decks/, /Nenhum ataque observado/]);
+  await expect(cards.nth(1)).toContainText("350 pts no dia");
   const tops = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
   if (test.info().project.name === "desktop") expect(new Set(tops).size).toBe(1);
   else expect(tops[2]).toBeGreaterThan(tops[1]);
@@ -33,8 +34,12 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await summary.click();
   await page.getByLabel("Semana da temporada").selectOption("0");
   await expect(page.getByRole("button",{pressed:true})).toContainText("13/12");
+  await page.getByRole("button",{name:/sexta.*11\/12/i}).click();
+  await expect(cards.first()).toContainText("700 pts no dia");
+  await expect(cards.nth(2)).toContainText("0 pts no dia");
   await page.getByRole("button",{name:/quinta.*10\/12/i}).click();
   await expect(page.getByRole("link",{name:"Primeiro membro"})).toBeVisible();
+  await expect(cards.nth(1)).toContainText("Pontos indisponíveis");
   await page.getByText("Resumo semanal por membro").click();
   const matrix = page.getByRole("table");
   await expect(matrix.getByRole("row",{name:/Primeiro membro/})).toContainText("0/4 até 15h00");

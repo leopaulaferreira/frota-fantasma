@@ -21,7 +21,7 @@ public class WarSeasonController {
         this.config = config;
     }
 
-    public record Member(String tag, String name, Integer decks) {}
+    public record Member(String tag, String name, Integer decks, Integer dailyPoints) {}
     public record Day(int period, String type, Instant capturedAt, Instant rosterAt, List<Member> members) {}
     public record Season(LocalDate start, int latestPeriod, List<Day> days) {}
     private record Anchor(long clan, int period, Instant capturedAt) {}
@@ -42,15 +42,27 @@ public class WarSeasonController {
                 .with(TemporalAdjusters.previousOrSame(weekday)).minusDays(latest.period());
         Map<Integer,Day> days = new LinkedHashMap<>();
         db.query("""
-                with daily as (
-                    select distinct on (period_index) period_index, period_type, captured_at, payload, clan_id
+                with snapshots as (
+                    select id, period_index, period_type, captured_at, payload, clan_id
                     from river_race_snapshot
                     where clan_id=? and captured_at>=? and period_index between 0 and ?
                       and (captured_at at time zone 'America/Sao_Paulo')::date - ?::date - period_index between 0 and 1
+                ), daily as (
+                    select distinct on (period_index) * from snapshots
                     order by period_index, captured_at desc, id desc
+                ), baseline as (
+                    select distinct on (s.period_index, p.tag) s.period_index, p.tag, p.fame
+                    from snapshots s
+                    cross join lateral jsonb_to_recordset(nullif(s.payload->'clan'->'participants','null'::jsonb))
+                        as p(tag text, fame int, "decksUsedToday" int)
+                    where lower(s.period_type) in ('warday','colosseum')
+                      and p."decksUsedToday"=0 and p.fame>=0
+                    order by s.period_index, p.tag, s.captured_at desc, s.id desc
                 )
                 select d.period_index,d.period_type,d.captured_at,r.captured_at as roster_at,
-                       p.player_tag,h.name,reading."decksUsedToday" as decks
+                       p.player_tag,h.name,reading."decksUsedToday" as decks,
+                       case when reading."decksUsedToday" between 0 and 4 and reading.fame>=b.fame
+                            then reading.fame-b.fame end as daily_points
                 from daily d
                 left join lateral (
                     select m.run_id,m.captured_at from clan_membership_history m
@@ -62,7 +74,8 @@ public class WarSeasonController {
                 left join clan_membership_history h on h.run_id=r.run_id and h.clan_id=d.clan_id
                 left join player p on p.id=h.player_id
                 left join lateral jsonb_to_recordset(nullif(d.payload->'clan'->'participants','null'::jsonb))
-                    as reading(tag text,"decksUsedToday" int) on reading.tag=p.player_tag
+                    as reading(tag text, fame int, "decksUsedToday" int) on reading.tag=p.player_tag
+                left join baseline b on b.period_index=d.period_index and b.tag=reading.tag
                 order by d.period_index,h.name,p.player_tag
                 """, rs -> {
             int period = rs.getInt("period_index");
@@ -74,7 +87,7 @@ public class WarSeasonController {
                 days.put(period, day);
             }
             if (rs.getString("player_tag") != null) day.members().add(new Member(rs.getString("player_tag"),
-                    rs.getString("name"), rs.getObject("decks", Integer.class)));
+                    rs.getString("name"), rs.getObject("decks", Integer.class), rs.getObject("daily_points", Integer.class)));
         }, latest.clan(), java.sql.Timestamp.from(start.atStartOfDay(ZONE).toInstant()), latest.period(), start, start);
         return new Season(start, latest.period(), List.copyOf(days.values()));
     }
