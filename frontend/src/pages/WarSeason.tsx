@@ -36,6 +36,8 @@ function periodDate(start: string, period: number) {
   });
 }
 
+const pointsFormat = new Intl.NumberFormat("pt-BR");
+
 const timestamp = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
   dateStyle: "short",
@@ -273,7 +275,8 @@ function WeekMatrix({
                               Treino
                             </td>
                           );
-                        const decks = row.cells.get(period)?.decks;
+                        const reading = row.cells.get(period);
+                        const decks = reading?.decks;
                         const status = deckStatus(decks);
                         return (
                           <td key={period}>
@@ -282,6 +285,9 @@ function WeekMatrix({
                                 "Sem leitura"
                               ) : (
                                 <>
+                                  <span className="season-cell-points" title={reading?.dailyPoints == null ? "Pontos indisponíveis" : undefined}>
+                                    {reading?.dailyPoints == null ? "—" : pointsFormat.format(reading.dailyPoints)} pts
+                                  </span>{" "}
                                   <b>{decks}/4</b>{" "}
                                   <time dateTime={day.capturedAt}>
                                     até {time}

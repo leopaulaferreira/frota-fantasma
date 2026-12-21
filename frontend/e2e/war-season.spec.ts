@@ -29,6 +29,7 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await summary.click();
   const current = page.getByRole("row", {name:/Novo membro/});
   await expect(current).toContainText("2/4 até 15h20");
+  await expect(current.locator(".season-cell-points")).toHaveText("350 pts");
   await expect(current.locator(".season-week-counts")).toContainText("0 sem leitura");
   await expect(current.getByRole("cell", {name:"Próximo período"})).toHaveCount(3);
   await summary.click();
@@ -45,6 +46,8 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(matrix.getByRole("row",{name:/Primeiro membro/})).toContainText("0/4 até 15h00");
   await expect(matrix).toContainText("4/4 até 01h00 de 12/12");
   await expect(matrix.getByRole("row",{name:/Outro membro/})).toContainText("Sem leitura");
+  await expect(matrix.getByRole("row",{name:/Membro recorrente/}).locator(".season-cell-points")).toHaveText(["— pts","0 pts"]);
+  await expect(matrix.getByRole("row",{name:/Primeiro membro/}).locator(".season-cell-points")).toHaveText(["— pts","700 pts"]);
   const counts = matrix.getByRole("row",{name:/Primeiro membro/}).locator(".season-week-counts");
   await expect(counts).toContainText("1 com 4 decks");
   await expect(counts).toContainText("1 com zero");

@@ -374,6 +374,7 @@ main .war-today details.panel { padding: 0 18px; }
 .season-matrix caption { text-align: left; color: var(--text-secondary); padding-block: 10px; font-size: .82rem; }
 .season-matrix th small { display: block; font-size: .72rem; font-weight: 400; white-space: nowrap; }
 .season-cell { display: inline-block; padding: 4px 10px; border-radius: 5px; background: #203c47; font-variant-numeric: tabular-nums; }
+.season-cell-points { display: block; font-weight: 650; color: var(--text-primary); }
 .season-cell time { font-size: .78rem; white-space: nowrap; }
 .season-cell[data-status=waiting] { background: #39332a; color: #efcf96; }
 .season-cell[data-status=unknown] { background: transparent; color: var(--text-secondary); }
