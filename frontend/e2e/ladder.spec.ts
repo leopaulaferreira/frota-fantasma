@@ -147,9 +147,16 @@ test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async 
   await expect(rows.first()).toContainText("+388");
   await expect(rows.first()).toHaveClass(/ladder-eligible/);
   await expect(rows.nth(1)).toHaveAttribute("aria-current","true");
-  await expect(rows.nth(1).locator("td").first()).toHaveCSS("background-color", "rgb(35, 75, 62)");
+  await expect(rows.nth(1).locator("td").first()).toHaveCSS("background-color", "rgba(140, 235, 213, 0.09)");
+  for (const cell of ["th", "td"]) {
+    await expect(rows.nth(1).locator(cell).first()).toHaveCSS("border-top-style", "solid");
+  }
+  const card = page.locator(".ladder-totals article").last();
+  const winner = await card.getByText("Vencedor da disputa", { exact: true }).boundingBox();
+  const gain = await card.getByRole("link", { name: "+388 troféus ↗" }).boundingBox();
+  expect(gain!.y).toBeGreaterThanOrEqual(winner!.y + winner!.height);
   await expect(rows.nth(2)).toContainText("Meta não atingida");
-  await expect(rows.nth(2).locator("td").first()).toHaveCSS("background-color", "rgb(59, 49, 38)");
+  await expect(rows.nth(2).locator("td").first()).toHaveCSS("background-color", "rgba(226, 73, 86, 0.08)");
   await expect(rows.nth(3)).toContainText("Saiu do clã");
   const filter = page.getByRole("checkbox",{name:"Somente elegíveis ao Fantasma Lendário"});
   await expect(filter).not.toBeChecked();

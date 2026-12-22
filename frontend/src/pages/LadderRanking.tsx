@@ -49,10 +49,13 @@ export function ClosingWinnerCard({ week }: { week?: string }) {
   const winner = result?.candidates.find(c => c.tag === result.cycle.winnerTag);
   return <article className="panel">
     <span className="ladder-stat-label"><Trophy size={19} aria-hidden="true"/>Fantasma Lendário · fechamento</span>
-    {result && <small>{date(result.cycle.week)} · {result.cycle.official ? "Oficial" : "Experimental"}</small>}
     {winner && result
-      ? <><strong>{winner.name}</strong><Link to={trajectory(winner,result.cycle.week)}>+{number.format(winner.improvement!)} troféus ↗</Link></>
+      ? <strong className="closing-winner-name">{winner.name}</strong>
       : <span>{q.isLoading ? "Carregando fechamento…" : q.isError ? "Fechamento indisponível." : cycleMessage(result)}</span>}
+    {result && <small className="closing-winner-detail">
+      {winner && winner.improvement != null && <Link to={trajectory(winner,result.cycle.week)}>+{number.format(winner.improvement)} troféus ↗</Link>}
+      <span>{date(result.cycle.week)} · {result.cycle.official ? "Oficial" : "Experimental"}</span>
+    </small>}
   </article>;
 }
 
