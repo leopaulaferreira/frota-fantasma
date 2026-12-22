@@ -1,6 +1,6 @@
 import { collectionAge } from "../lib/dataContext";
 import { mondayOf } from "../lib/weeks";
-import { twoClosedBelow, closedAndLiveBelow } from "../lib/weeklyReview";
+import { backOnTarget, twoClosedBelow, closedAndLiveBelow } from "../lib/weeklyReview";
 import { WeeklyDecision } from "../components/WeeklyDecision";
 import { Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -37,6 +37,7 @@ const criterionGroups = [
   {
     label: "Guerras encerradas",
     options: [
+      ["recovered", "Voltou à meta"],
       ["twoBelow", "Duas guerras abaixo da meta"],
       ["twoEligible", "Duas encerradas · vínculo elegível"],
       ["two", "Duas guerras com zero ataques"],
@@ -78,6 +79,7 @@ const columnLabels = {
 type ReviewColumn = keyof typeof columnLabels;
 function reviewColumns(criterion: string): ReviewColumn[] {
   switch (criterion) {
+    case "recovered": return ["name","older","previous","decision"];
     case "two": case "twoBelow": case "twoEligible": return ["name","older","previous","eligibility","decision"];
     case "points": case "zero": case "closedLive": return ["name","previous","points","decks","decision"];
     case "decks": return ["name","decks","points","decision"];
@@ -120,6 +122,8 @@ function PrivateWeeklyReview() {
         return !!r?.membersFresh && p.decksUsed === 0;
       case "two":
         return !!p.participation?.twoZero;
+      case "recovered":
+        return !!r && backOnTarget(p, r.pointsTarget);
       case "twoBelow":
         return twoClosedBelow(p, r?.pointsTarget ?? 1600);
       case "twoEligible":
@@ -503,6 +507,9 @@ function PrivateWeeklyReview() {
                 não entram como zero.
               </p>
             )}
+            {criterion === "recovered" && <p className="muted">
+              Abaixo de {format(r.pointsTarget)} pontos na penúltima guerra oficial e na meta ou acima dela na última.
+            </p>}
             {(criterion === "two" || criterion === "twoBelow") && (
               <p className="muted">
                 Filtro das duas últimas guerras oficiais disponíveis no recorte.

@@ -28,6 +28,7 @@ describe("revisão semanal", () => {
 });
 
 import {
+  backOnTarget,
   twoClosedBelow,
   closedAndLiveBelow,
   type WeeklyReviewReport,
@@ -86,4 +87,23 @@ it("prévia usa captura fresca e publicação da semana no fuso, sem chamar parc
   expect(closedAndLiveBelow(p, { ...r, phase: "CLOSED" })).toBe(false);
   p.participation!.wars[0].publishedAt = "2026-11-02T01:00:00Z";
   expect(closedAndLiveBelow(p, r)).toBe(false);
+});
+
+it("reconhece a volta à meta somente com duas pontuações oficiais conhecidas", () => {
+  const p = member("#A", 1900, 16);
+  const previous = {id: 1, source: "DIRECT_API", points: 1250};
+  const latest = {id: 2, source: "DIRECT_API", points: 1600};
+  const matches = (older: typeof previous | null, last = latest) => {
+    p.participation = { wars: older ? [last, older] : [last] } as WeeklyReviewMember["participation"];
+    return backOnTarget(p, 1600);
+  };
+  expect(matches(previous)).toBe(true);
+  expect(matches({...previous, points:1600})).toBe(false);
+  expect(matches(previous, {...latest, points:1599})).toBe(false);
+  expect(matches({...previous, id:latest.id})).toBe(false);
+  expect(matches({...previous, source:"ROYALEAPI_IMPORT"})).toBe(false);
+  expect(matches(null)).toBe(false);
+  p.participation!.wars[0].points = null;
+  p.participation!.wars.push({...p.participation!.wars[0], id:1, points:1250});
+  expect(backOnTarget(p, 1600)).toBe(false);
 });

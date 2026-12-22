@@ -130,19 +130,22 @@ export const participationGroups = {
 };
 
 // Observed scores and disciplinary eligibility are separate facts.
+function lastOfficialScores(member: WeeklyReviewMember) {
+  const [latest, older] = member.participation?.wars ?? [];
+  if (!older || latest.id === older.id ||
+      latest.source !== "DIRECT_API" || older.source !== "DIRECT_API" ||
+      latest.points == null || older.points == null || latest.points < 0 || older.points < 0) return null;
+  return { latest: latest.points, older: older.points };
+}
+
 export function twoClosedBelow(member: WeeklyReviewMember, target: number) {
-  const wars = member.participation?.wars.slice(0, 2) || [];
-  return (
-    wars.length === 2 &&
-    wars[0].id !== wars[1].id &&
-    wars.every(
-      (w) =>
-        w.source === "DIRECT_API" &&
-        w.points !== null &&
-        w.points >= 0 &&
-        w.points < target,
-    )
-  );
+  const scores = lastOfficialScores(member);
+  return !!scores && scores.older < target && scores.latest < target;
+}
+
+export function backOnTarget(member: WeeklyReviewMember, target: number) {
+  const scores = lastOfficialScores(member);
+  return !!scores && scores.older < target && scores.latest >= target;
 }
 export function closedAndLiveBelow(
   member: WeeklyReviewMember,
