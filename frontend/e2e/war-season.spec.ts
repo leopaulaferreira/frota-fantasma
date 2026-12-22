@@ -5,6 +5,10 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
     ({ period, type: "warDay", capturedAt, rosterAt: capturedAt, members: [{ tag, name, decks, dailyPoints }] });
   const season = {
     start: "2026-12-07", latestPeriod: 10,
+    closings: {0: [
+      {tag:"#A", name:"Primeiro membro", decks:16, medals:1850},
+      {tag:"#X", name:"Só no resultado oficial", decks:0, medals:0},
+    ]},
     days: [
       sample(3, "#A", "Primeiro membro", 0, "2026-12-10T18:00:00Z"),
       sample(4, "#A", "Primeiro membro", 4, "2026-12-12T04:00:00Z", 700),
@@ -29,6 +33,7 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   const summary = page.getByText("Resumo semanal por membro");
   await summary.click();
   const current = page.locator(".season-matrix").getByRole("row", {name:/Novo membro/});
+  await expect(current).toContainText("Aguardando resultado");
   await expect(current).toContainText("2/4 até 15h20");
   await expect(current.locator(".season-cell-points")).toHaveText("350 pts");
   await expect(current.locator(".season-week-counts")).toContainText("0 sem leitura");
@@ -49,6 +54,9 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(matrix.getByRole("row",{name:/Outro membro/})).toContainText("Sem leitura");
   await expect(matrix.getByRole("row",{name:/Membro recorrente/}).locator(".season-cell-points")).toHaveText(["— pts","0 pts"]);
   await expect(matrix.getByRole("row",{name:/Primeiro membro/}).locator(".season-cell-points")).toHaveText(["— pts","700 pts"]);
+  await expect(matrix.getByRole("row",{name:/Primeiro membro/})).toContainText("1.850 medalhas");
+  await expect(matrix.getByRole("row",{name:/Outro membro/})).toContainText("Sem registro individual");
+  await expect(matrix.getByRole("row",{name:/Só no resultado oficial/})).toContainText("0 medalhas");
   const counts = matrix.getByRole("row",{name:/Primeiro membro/}).locator(".season-week-counts");
   await expect(counts).toContainText("1 com 4 decks");
   await expect(counts).toContainText("1 com zero");

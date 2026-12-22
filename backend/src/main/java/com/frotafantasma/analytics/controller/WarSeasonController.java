@@ -23,7 +23,8 @@ public class WarSeasonController {
 
     public record Member(String tag, String name, Integer decks, Integer dailyPoints) {}
     public record Day(int period, String type, Instant capturedAt, Instant rosterAt, List<Member> members) {}
-    public record Season(LocalDate start, int latestPeriod, List<Day> days) {}
+    public record FinalScore(String tag, String name, Integer medals, Integer decks) {}
+    public record Season(LocalDate start, int latestPeriod, List<Day> days, Map<Integer,List<FinalScore>> closings) {}
     private record Anchor(long clan, int period, Instant capturedAt) {}
 
     @GetMapping
@@ -35,7 +36,7 @@ public class WarSeasonController {
                 order by s.captured_at desc, s.id desc limit 1
                 """, (rs,n) -> new Anchor(rs.getLong(1), rs.getInt(2), rs.getTimestamp(3).toInstant()),
                 config.clanTag()).stream().findFirst();
-        if (anchor.isEmpty()) return new Season(null, -1, List.of());
+        if (anchor.isEmpty()) return new Season(null, -1, List.of(), Map.of());
         var latest = anchor.get();
         var weekday = DayOfWeek.of(latest.period() % 7 + 1);
         var start = latest.capturedAt().atZone(ZONE).toLocalDate()
@@ -89,6 +90,30 @@ public class WarSeasonController {
             if (rs.getString("player_tag") != null) day.members().add(new Member(rs.getString("player_tag"),
                     rs.getString("name"), rs.getObject("decks", Integer.class), rs.getObject("daily_points", Integer.class)));
         }, latest.clan(), java.sql.Timestamp.from(start.atStartOfDay(ZONE).toInstant()), latest.period(), start, start);
-        return new Season(start, latest.period(), List.copyOf(days.values()));
+        return new Season(start, latest.period(), List.copyOf(days.values()), closings(latest.clan(), start, latest.period() / 7));
+    }
+
+    private Map<Integer,List<FinalScore>> closings(long clan, LocalDate start, int lastSection) {
+        Map<Integer,List<FinalScore>> results = new HashMap<>();
+        db.query("""
+                with published as (
+                    select w.id, w.section_index, count(*) over (partition by w.section_index) as matches
+                    from war w
+                    where w.clan_id=? and w.source='DIRECT_API' and w.section_index between 0 and ?
+                      and (w.published_at at time zone 'America/Sao_Paulo')::date
+                          between ?::date + 7*(w.section_index+1) and ?::date + 7*(w.section_index+1) + 6
+                )
+                select w.section_index, p.player_tag, coalesce(wp.name,p.name,p.player_tag) as name, wp.contribution, wp.decks_used
+                from published w
+                left join war_participant wp on wp.war_id=w.id and wp.source='DIRECT_API'
+                left join player p on p.id=wp.player_id
+                where w.matches=1
+                """, rs -> {
+            var scores = results.computeIfAbsent(rs.getInt("section_index"), key -> new ArrayList<>());
+            String tag = rs.getString("player_tag");
+            if (tag != null) scores.add(new FinalScore(tag, rs.getString("name"),
+                    rs.getObject("contribution", Integer.class), rs.getObject("decks_used", Integer.class)));
+        }, clan, lastSection, start, start);
+        return results;
     }
 }

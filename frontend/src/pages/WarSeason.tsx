@@ -24,7 +24,8 @@ type Day = {
   rosterAt: string | null;
   members: DeckRow[];
 };
-type Season = { start: string | null; latestPeriod: number; days: Day[] };
+type FinalScore = { tag: string; name: string; medals: number | null; decks: number | null };
+type Season = { start: string | null; latestPeriod: number; days: Day[]; closings: Record<number, FinalScore[]> };
 
 function periodDate(start: string, period: number) {
   const date = new Date(start + "T12:00:00Z");
@@ -148,10 +149,12 @@ function WeekMatrix({
   days,
   periods,
   latestPeriod,
+  closing,
   start,
 }: {
   days: Map<number, Day>;
   periods: number[];
+  closing?: FinalScore[];
   latestPeriod: number;
   start: string;
 }) {
@@ -175,12 +178,16 @@ function WeekMatrix({
       rows.set(member.tag, row);
     }
   }
+  const scores = new Map(closing?.map(score => [score.tag, score]));
+  for (const score of scores.values()) {
+    if (!rows.has(score.tag)) rows.set(score.tag, { name: score.name, cells: new Map() });
+  }
   const visibleRows = Array.from(rows, ([tag, row]) => {
     const counts = { done: 0, started: 0, waiting: 0, unknown: 0 };
     for (const period of observedPeriods) {
       counts[deckStatus(row.cells.get(period)?.decks)]++;
     }
-    return { tag, row, counts };
+    return { tag, row, counts, score: scores.get(tag) };
   })
     .filter(
       ({ counts }) => !onlyRepeated || counts.started + counts.waiting >= 2,
@@ -248,10 +255,11 @@ function WeekMatrix({
                         </small>
                       </th>
                     ))}
+                    <th scope="col">Fechamento oficial</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map(({ tag, row, counts }) => (
+                  {visibleRows.map(({ tag, row, counts, score }) => (
                     <tr key={tag}>
                       <th scope="row">
                         <Link to={`/membros/${tagPath(tag)}`}>{row.name}</Link>
@@ -309,6 +317,10 @@ function WeekMatrix({
                           </td>
                         );
                       })}
+                      <td>{score ? <>
+                        <b>{score.decks ?? "—"}/16 decks</b>
+                        <small>{score.medals == null ? "Medalhas indisponíveis" : pointsFormat.format(score.medals) + " medalhas"}</small>
+                      </> : <span className="muted">{closing ? "Sem registro individual" : "Aguardando resultado"}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -412,6 +424,7 @@ function SeasonView({ season, start }: { season: Season; start: string }) {
       <WeekMatrix
         days={days}
         periods={periods}
+        closing={season.closings?.[week]}
         latestPeriod={season.latestPeriod}
         start={start}
       />
