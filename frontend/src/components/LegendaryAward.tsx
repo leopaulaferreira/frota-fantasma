@@ -89,9 +89,7 @@ export function cycleMessage(result: LegendaryOverview["result"] | undefined) {
 function WinnerSummary({
   winner,
   result,
-  allowCopy,
 }: {
-  allowCopy: boolean;
   winner: LegendaryCandidate;
   result: NonNullable<LegendaryOverview["result"]>;
 }) {
@@ -106,41 +104,23 @@ function WinnerSummary({
     decision = "Com superação e medalhas iguais, a ordem das tags decidiu.";
   else if (tied.length) decision = "O desempate foi pelas medalhas de guerra.";
   return <LegendaryWinnerSummary winner={winner} week={result.cycle.week} official={result.cycle.official}
-    allowCopy={allowCopy} decision={decision} />;
+    decision={decision} />;
 }
 
-export function LegendaryWinnerSummary({ winner, week, official, allowCopy, decision = "" }: {
-  winner: LegendaryCandidate; week: string; official: boolean; allowCopy: boolean; decision?: string;
+export function LegendaryWinnerSummary({ winner, week, official, decision = "" }: {
+  winner: LegendaryCandidate; week: string; official: boolean; decision?: string;
 }) {
-  const [copied, setCopied] = useState("");
-  const text = `Fantasma Lendário · ${official ? "Oficial" : "Experimental"} · ${date(week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
+  const text = `Fantasma Lendário${official ? " · Oficial" : ""} · ${date(week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
   return (
     <div className="legendary-verdict">
       <p>
         {text} {decision}
       </p>
-      {allowCopy && <>
-      <button
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(
-              [text, decision].filter(Boolean).join(" "),
-            );
-            setCopied("Resumo copiado.");
-          } catch {
-            setCopied("Selecione o resumo acima para copiar.");
-          }
-        }}
-      >
-        Copiar resumo
-      </button>
-      <small role="status">{copied}</small>
-      </>}
     </div>
   );
 }
 
-export function LegendaryCard({ data, showConsult = false, allowCopy = false }: { data?: LegendaryOverview; showConsult?: boolean; allowCopy?: boolean }) {
+export function LegendaryCard({ data, showConsult = false }: { data?: LegendaryOverview; showConsult?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const result = data?.result;
@@ -167,7 +147,7 @@ export function LegendaryCard({ data, showConsult = false, allowCopy = false }: 
         <small className="eyebrow">
           {(cycle?.official ?? data?.official)
             ? "RESULTADO OFICIAL"
-            : "RESULTADO EXPERIMENTAL"}
+            : "FECHAMENTO SEMANAL"}
         </small>
         <div className="award-title-row">
           <h3>Fantasma Lendário</h3>
@@ -224,7 +204,7 @@ export function LegendaryCard({ data, showConsult = false, allowCopy = false }: 
                 <dd>{value(winner.decksUsed)} / 16</dd>
               </div>
             </dl>
-            <WinnerSummary allowCopy={allowCopy} key={cycle!.week} winner={winner} result={result!} />
+            <WinnerSummary key={cycle!.week} winner={winner} result={result!} />
           </>
         ) : (
           <p className="muted">{cycleMessage(result)}</p>
@@ -279,8 +259,9 @@ export function LegendaryCard({ data, showConsult = false, allowCopy = false }: 
               é independente dos três títulos tradicionais.
             </p>
             <p>
-              {result?.notice ||
-                "A primeira coleta estabelece a base de comparação. Ainda não há vencedor."}
+              {cycle?.winnerTag && !cycle.official
+                ? "O resultado fica registrado no histórico. A divulgação oficial do clã é separada."
+                : result?.notice || "A primeira coleta estabelece a base de comparação. Ainda não há vencedor."}
             </p>
             {data?.recordSource === "WEEKLY_CLOSING" && (
               <p>
@@ -298,8 +279,7 @@ export function LegendaryCard({ data, showConsult = false, allowCopy = false }: 
             </p>
             {!result && !data?.official && (
               <p>
-                Em fase experimental, os resultados não entram nas mensagens
-                oficiais de premiação.
+                Os resultados desta categoria ficam fora das mensagens oficiais de premiação.
               </p>
             )}
           </div>
@@ -526,7 +506,7 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
     <section className="legendary-section" aria-label="Fantasma Lendário">
       <div className="legendary-focus">
         <QueryState query={q}>
-          <LegendaryCard data={data} allowCopy />
+          <LegendaryCard data={data} />
         </QueryState>
       </div>
       <h2>Apuração do Fantasma Lendário</h2>
@@ -537,13 +517,7 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
               <ClosingRoster />
             )}
             <div className="toolbar">
-              <Badge
-                value={
-                  (cycle?.official ?? data.official)
-                    ? "Oficial"
-                    : "Experimental"
-                }
-              />
+              {(cycle?.official ?? data.official) && <Badge value="Oficial" />}
               {cycle && (
                 <Badge value={statuses[cycle.status] || cycle.status} />
               )}

@@ -289,7 +289,6 @@ main details.ladder-monitor > summary { display: flex; align-items: center; gap:
 .ladder-monitor[open] summary::after { transform: rotate(225deg); }
 main details.ladder-monitor[open] { padding-bottom: 16px; }
 .legendary-verdict p { line-height: 1.55; font-size: .88rem; }
-.legendary-verdict small { display: block; color: var(--state-success); }
 .legendary-classification details { margin-top: 1rem; }
 .legendary-classification summary { cursor: pointer; padding: .5rem 0; }
 .legendary-classification ul { list-style: none; padding: 0; }

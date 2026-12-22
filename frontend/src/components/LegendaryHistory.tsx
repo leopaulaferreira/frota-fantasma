@@ -22,11 +22,11 @@ export function LegendaryHistoryCard({ entry }: { entry: LegendaryHistoryEntry }
     : status === "INCOMPLETE" ? "Dados insuficientes para confirmar o resultado."
     : "Sem vencedor neste ciclo.";
   return <article>
-    <small>Semana de {date(entry.week)} · formalizado em {date(entry.finalizedAt)} · {official ? "Oficial" : "Experimental"}</small>
+    <small>Semana de {date(entry.week)} · formalizado em {date(entry.finalizedAt)}{official && " · Oficial"}</small>
     <h3>Fantasma Lendário</h3>
     {winner ? <>
       <Link to={"/membros/" + encodeURIComponent(winner.tag)}>{winner.name}</Link>
-      <LegendaryWinnerSummary winner={winner} week={entry.week} official={official} allowCopy />
+      <LegendaryWinnerSummary winner={winner} week={entry.week} official={official} />
     </> : <p>{outcome}</p>}
     <Link to={"/premiacoes/fantasma-lendario?week=" + entry.week}>Apuração original →</Link>
   </article>;

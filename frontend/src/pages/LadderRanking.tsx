@@ -54,7 +54,7 @@ export function ClosingWinnerCard({ week }: { week?: string }) {
       : <span>{q.isLoading ? "Carregando fechamento…" : q.isError ? "Fechamento indisponível." : cycleMessage(result)}</span>}
     {result && <small className="closing-winner-detail">
       {winner && winner.improvement != null && <Link to={trajectory(winner,result.cycle.week)}>+{number.format(winner.improvement)} troféus ↗</Link>}
-      <span>{date(result.cycle.week)} · {result.cycle.official ? "Oficial" : "Experimental"}</span>
+      <span>{date(result.cycle.week)}{result.cycle.official && " · Oficial"}</span>
     </small>}
   </article>;
 }
@@ -70,7 +70,7 @@ function ClosedRanking({ week, onlyEligible, setOnlyEligible, selectedTag }: Eli
   const visible = complete && onlyEligible ? candidates.filter(c => c.eligible) : candidates;
   const score = (n: number | null) => n == null ? "—" : number.format(n);
   return <>
-    <p>Fechamento de {date(cycle.week)} · {cycle.official ? "Oficial" : "Experimental"} · Superação do recorde pessoal</p>
+    <p>Fechamento de {date(cycle.week)}{cycle.official && " · Oficial"} · Superação do recorde pessoal</p>
     {!cycle.winnerTag && <p className="muted">{cycleMessage(result)}</p>}
     {complete && <label className="check">
       <input type="checkbox" checked={onlyEligible} onChange={e => setOnlyEligible(e.target.checked)} />

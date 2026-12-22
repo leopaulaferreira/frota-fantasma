@@ -84,6 +84,8 @@ test("mostra superação separada da evolução e consulta semanas anteriores", 
   await expect(row.getByText("Ver trajetória")).toHaveAttribute("href",/tag=%23AAA.*from=2026-11-30/);
   await expect(page.locator(".legendary-card .award-winner")).toHaveText("Membro de teste");
   await expect(page.locator(".legendary-card")).toContainText("11.000");
+  await expect(page.locator(".legendary-section")).not.toContainText(/experimental/i);
+  await expect(page.getByRole("button",{name:"Copiar resumo"})).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator(".legendary-section").screenshot({ path: "test-results/legendary-award.png" });
   await page.getByLabel("Encerramento do ciclo").selectOption("2026-11-30");
@@ -235,7 +237,8 @@ test("histórico reúne os títulos e abre a apuração original do Fantasma", a
   const cards = page.locator(".timeline > article");
   await expect(cards).toHaveCount(3);
   await expect(cards.first().getByText("Avaliação original →")).toBeVisible();
-  await expect(cards.nth(1)).toContainText("Experimental");
+  await expect(cards.nth(1)).not.toContainText(/experimental/i);
+  await expect(page.locator(".timeline").getByRole("button", {name:"Copiar resumo"})).toHaveCount(0);
   await expect(cards.nth(1)).toContainText("11.200 troféus");
   await expect(cards.last()).toContainText("Base registrada");
   await cards.nth(1).getByRole("link", {name:"Apuração original →"}).click();

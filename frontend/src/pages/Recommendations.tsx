@@ -457,7 +457,7 @@ export function Awards() {
                   {q.data?.players.find((p) => p.tag === a.playerTag)?.name ||
                     a.playerTag}
                 </Link>
-                <TraditionalAwardSummary allowCopy highlight={a.evidence} week={a.week}
+                <TraditionalAwardSummary highlight={a.evidence} week={a.week}
                   name={q.data?.players.find((p) => p.tag === a.playerTag)?.name || a.playerTag}
                   final decks={a.evidence.result.reason.match(/decks=(\d+)/)?.[1]} />
                 <MetricView
