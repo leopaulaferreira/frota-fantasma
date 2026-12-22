@@ -1,12 +1,14 @@
-import { Check } from "lucide-react";
-import type { LegendaryOverview } from "../components/LegendaryAward";
+import { Check, Trophy } from "lucide-react";
+import { cycleMessage, trajectory, type LegendaryOverview } from "../components/LegendaryAward";
+import { Link } from "react-router-dom";
 import { ApiError, date, useApi } from "../lib/api";
 import { mondayOf, shiftWeek } from "../lib/weeks";
 
 export type Climber = { tag: string; name: string; firstTrophies: number; lastTrophies: number; peakTrophies?: number | null };
 export type IncompleteClimb = Omit<Climber, "firstTrophies" | "lastTrophies"> & { firstTrophies: number | null; lastTrophies: number | null };
 type TableProps = { rows: Climber[]; unranked: IncompleteClimb[]; selectedTag: string; onSelect: (tag: string) => void; closing: boolean };
-type WarCell = { medals?: number | null; decks?: number | null; status: string; detail?: string; highlight?: "eligible" | "goal" | "missed" };
+export type EligibilityFilter = { onlyEligible: boolean; setOnlyEligible: (checked: boolean) => void };
+type WarCell = { medals: number | null; decks: number | null; status: string; highlight?: "goal" };
 const number = new Intl.NumberFormat("pt-BR");
 
 function Table({ rows, unranked, selectedTag, onSelect, closing, war, fallback }: TableProps & {
@@ -31,38 +33,67 @@ function Table({ rows, unranked, selectedTag, onSelect, closing, war, fallback }
         <td>{entry?.medals == null ? "—" : number.format(entry.medals)}</td>
         <td>{entry?.decks == null ? "—" : entry.decks + "/16"}</td>
         <td className="ladder-war-status"><span>
-          {entry?.highlight === "eligible" && <Check size={14} aria-hidden="true" />}
-          {entry?.status ?? fallback}</span>
-          {entry?.detail && <small>{entry.detail}</small>}</td>
+          {entry?.status ?? fallback}</span></td>
       </tr>;
     })}</tbody>
   </table></div>;
 }
 
-function ClosedRanking({ week, ...table }: TableProps & { week: string }) {
-  const query = useApi<LegendaryOverview>("/legendary-awards?week=" + week, 60000);
-  const result = query.data?.result;
-  const complete = result?.cycle.status === "COMPLETE";
-  const entries = new Map<string, WarCell>();
-  for (const c of result?.candidates ?? []) {
-    const met = c.warMedals != null && c.warMedals >= 1600 && c.decksUsed === 16;
-    const winner = complete && c.tag === result?.cycle.winnerTag;
-    const status = complete && c.eligible ? (winner ? "Vencedor" : "Elegível")
-      : !complete ? (result?.cycle.finalizedAt ? "Sem resultado" : "Apuração pendente")
-      : met ? "Meta atingida · fora da disputa"
-      : c.warMedals == null || c.decksUsed == null ? "Sem confirmação" : "Meta não atingida";
-    const missed = complete && c.warMedals != null && c.decksUsed != null && !met;
-    entries.set(c.tag, { medals: c.warMedals, decks: c.decksUsed, status,
-      highlight: complete && c.eligible ? "eligible" : missed ? "missed" : undefined,
-      detail: complete && !c.eligible && (met || c.warMedals == null || c.decksUsed == null) ? c.reasons.join(" · ") : undefined });
-  }
-  const fallback = query.isLoading ? "Carregando…" : complete ? "Fora do elenco do fechamento" : "Sem apuração";
-  const unavailable = query.isError && !(query.error instanceof ApiError && query.error.status === 404);
+function useClosing(week?: string) {
+  return useApi<LegendaryOverview>("/legendary-awards?" + (week ? "week=" + week : "page=0"), 60000);
+}
+
+export function ClosingWinnerCard({ week }: { week?: string }) {
+  const q = useClosing(week);
+  const result = q.data?.result;
+  const winner = result?.candidates.find(c => c.tag === result.cycle.winnerTag);
+  return <article className="panel">
+    <span className="ladder-stat-label"><Trophy size={19} aria-hidden="true"/>Fantasma Lendário · fechamento</span>
+    {result && <small>{date(result.cycle.week)} · {result.cycle.official ? "Oficial" : "Experimental"}</small>}
+    {winner && result
+      ? <><strong>{winner.name}</strong><Link to={trajectory(winner,result.cycle.week)}>+{number.format(winner.improvement!)} troféus ↗</Link></>
+      : <span>{q.isLoading ? "Carregando fechamento…" : q.isError ? "Fechamento indisponível." : cycleMessage(result)}</span>}
+  </article>;
+}
+
+function ClosedRanking({ week, onlyEligible, setOnlyEligible, selectedTag }: EligibilityFilter & { week?: string; selectedTag: string }) {
+  const q = useClosing(week);
+  const result = q.data?.result;
+  if (q.isLoading) return <p role="status">Carregando fechamento…</p>;
+  if (q.isError) return <p role="alert">Fechamento indisponível.</p>;
+  if (!result) return <p>Ainda não há fechamento registrado.</p>;
+  const { cycle, candidates } = result;
+  const complete = cycle.status === "COMPLETE";
+  const visible = complete && onlyEligible ? candidates.filter(c => c.eligible) : candidates;
+  const score = (n: number | null) => n == null ? "—" : number.format(n);
   return <>
-    <p className="muted">Fechamento de {date(week)} · {unavailable ? "Falha ao consultar a apuração."
-      : !result && !query.isLoading ? "Sem apuração disponível."
-      : result && !complete ? result.notice : "Meta de guerra de 1.600 medalhas e exatamente 16 decks."}</p>
-    <Table {...table} war={entries} fallback={unavailable ? "Indisponível" : fallback}/>
+    <p>Fechamento de {date(cycle.week)} · {cycle.official ? "Oficial" : "Experimental"} · Superação do recorde pessoal</p>
+    {!cycle.winnerTag && <p className="muted">{cycleMessage(result)}</p>}
+    {complete && <label className="check">
+      <input type="checkbox" checked={onlyEligible} onChange={e => setOnlyEligible(e.target.checked)} />
+      Somente elegíveis ao Fantasma Lendário
+    </label>}
+    {complete && onlyEligible && <p className="muted" role="status">{visible.length
+      ? `Exibindo ${visible.length} de ${candidates.length} membros.`
+      : "Nenhum membro foi elegível no fechamento."}</p>}
+    {visible.length > 0 && <div className="table-scroll"><table>
+      <thead><tr>{["Posição", "Membro", "Recorde anterior", "Troféus no fechamento", "Superação", "Medalhas", "Decks", "Fantasma Lendário"].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{visible.map(c => {
+        const eligible = complete && c.eligible;
+        const missed = complete && c.warMedals != null && c.decksUsed != null && (c.warMedals < 1600 || c.decksUsed !== 16);
+        const status = eligible ? (c.tag === cycle.winnerTag ? "Vencedor" : "Elegível") : !complete
+          ? (cycle.finalizedAt ? "Sem resultado" : "Apuração pendente") : missed ? "Meta não atingida" : "Fora da classificação";
+        return <tr key={c.tag} className={eligible ? "ladder-eligible" : missed ? "ladder-missed" : undefined}
+          aria-current={selectedTag === c.tag ? "true" : undefined}>
+          <td>{eligible && c.position != null ? c.position + "º" : "—"}</td>
+          <th scope="row"><Link to={trajectory(c,cycle.week)}>{c.name} ↗</Link></th>
+          <td>{score(c.previousRecord)}</td><td>{score(c.trophies)}</td><td>{c.improvement != null && c.improvement > 0 && "+"}{score(c.improvement)}</td>
+          <td>{score(c.warMedals)}</td><td>{c.decksUsed == null ? "—" : c.decksUsed + "/16"}</td>
+          <td className="ladder-war-status"><span>{eligible && <Check size={14} aria-hidden="true"/>}{status}</span>
+            {!eligible && c.reasons.length > 0 && <small>{c.reasons.join(" · ")}</small>}</td>
+        </tr>;
+      })}</tbody>
+    </table></div>}
   </>;
 }
 
@@ -97,16 +128,16 @@ function CurrentRanking({ week, ...table }: TableProps & { week: string }) {
   </>;
 }
 
-export function LadderRankingTable({ week, historical, live, setLive, ...table }: TableProps & {
+export function LadderRankingTable({ week, historical, live, setLive, onlyEligible, setOnlyEligible, ...table }: TableProps & EligibilityFilter & {
   week: string; historical: boolean; live: boolean; setLive: (live: boolean) => void;
 }) {
   return <>
-    {!historical && <fieldset className="ladder-period"><legend>Guerra de referência</legend>
+    {!historical && <fieldset className="ladder-period"><legend>Classificação</legend>
       <div className="ladder-period-options">
         <button type="button" aria-pressed={!live} onClick={() => setLive(false)}>Último fechamento</button>
         <button type="button" aria-pressed={live} onClick={() => setLive(true)}>Semana em andamento</button>
       </div>
     </fieldset>}
-    {live && !historical ? <CurrentRanking {...table} week={week}/> : <ClosedRanking {...table} week={week}/>}
+    {live && !historical ? <CurrentRanking {...table} week={week}/> : <ClosedRanking selectedTag={table.selectedTag} week={historical ? week : undefined} onlyEligible={onlyEligible} setOnlyEligible={setOnlyEligible}/>}
   </>;
 }

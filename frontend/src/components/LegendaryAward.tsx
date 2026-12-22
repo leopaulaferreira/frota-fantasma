@@ -1,7 +1,7 @@
 import { useState, useRef, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../lib/auth";
 import { api, date, format, useApi } from "../lib/api";
@@ -67,7 +67,7 @@ const statuses: Record<string, string> = {
   MISSED: "Coleta não realizada",
 };
 
-function cycleMessage(result: LegendaryOverview["result"] | undefined) {
+export function cycleMessage(result: LegendaryOverview["result"] | undefined) {
   if (!result) return "Aguardando dados para comparação";
   switch (result.cycle.status) {
     case "AWAITING_WAR":
@@ -363,7 +363,7 @@ function ClosingRoster() {
   );
 }
 
-function trajectory(member: LegendaryCandidate, week: string) {
+export function trajectory(member: LegendaryCandidate, week: string) {
   const monday = Date.parse(week + "T00:00:00Z");
   const day = (offset: number) =>
     new Date(monday + offset * 86400000).toISOString().slice(0, 10);
@@ -489,7 +489,8 @@ function Classification({
 
 export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
   const admin = useAdmin();
-  const [week, setWeek] = useState("");
+  const [search] = useSearchParams();
+  const [week, setWeek] = useState(highlights ? "" : search.get("week") || "");
   const [page, setPage] = useState(0);
   const q = useApi<LegendaryOverview>(
     `/legendary-awards?page=${page}${week ? "&week=" + week : ""}`,
@@ -547,6 +548,7 @@ export function LegendaryAward({ highlights }: { highlights?: ReactNode }) {
                     value={week || cycle?.week || ""}
                     onChange={(e) => setWeek(e.target.value)}
                   >
+                    {week && !data.weeks.includes(week) && <option value={week}>{date(week)}</option>}
                     {data.weeks.map((w) => (
                       <option key={w} value={w}>
                         {date(w)}

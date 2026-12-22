@@ -92,6 +92,7 @@ test("card e ranking compartilham a referência de fechamento", async ({page}) =
   const card = page.locator(".ladder-totals article").last();
   const period = page.getByRole("group", {name:"Período"});
   await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button",{name:"Semana em andamento"}).click();
   await expect(card).toContainText("+30 troféus");
   await expect(page.locator(".clan-ranking")).toHaveAttribute("open","");
   const ranking = page.locator(".clan-ranking");
@@ -112,7 +113,7 @@ test("card e ranking compartilham a referência de fechamento", async ({page}) =
   await expect(ranking.locator("tbody tr").last()).toContainText("8.520");
   await page.reload();
   await expect(period.getByRole("button",{name:"Total"})).toHaveAttribute("aria-pressed","true");
-  await expect(card).toContainText("+30 troféus");
+  await expect(card).toContainText("Fantasma Lendário · fechamento");
 });
 
 test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async ({page}) => {
@@ -127,12 +128,12 @@ test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async 
     tag:"#D", members, start:"2026-12-21T03:00:00Z", end:"2026-12-27T18:00:00Z", points:[], closings:[],
     clanClimb:{firstAt:"2026-12-21T03:00:00Z",lastAt:"2026-12-27T18:00:00Z",compared:members.length,leaders:[members[0]],ranking:members},
   }}));
-  await page.route("**/api/legendary-awards?week=2026-12-21", r => r.fulfill({json:{result:{
+  await page.route("**/api/legendary-awards?page=0", r => r.fulfill({json:{result:{
     cycle:{week:"2026-12-21",status:"COMPLETE",winnerTag:"#B"}, candidates:[
-      {tag:"#D",warMedals:1800,decksUsed:16,eligible:true,reasons:[]},
-      {tag:"#B",warMedals:1650,decksUsed:16,eligible:true,reasons:[]},
-      {tag:"#C",warMedals:2000,decksUsed:16,eligible:false,reasons:["Sem superação positiva do recorde"]},
-      {tag:"#A",warMedals:900,decksUsed:4,eligible:false,reasons:["Menos de 1.600 medalhas na guerra"]},
+      {tag:"#B",name:"Vencedor da disputa",position:1,trophies:12908,previousRecord:12520,improvement:388,warMedals:1650,decksUsed:16,eligible:true,reasons:[]},
+      {tag:"#D",name:"Outro elegível",position:2,trophies:9150,previousRecord:9000,improvement:150,warMedals:1800,decksUsed:16,eligible:true,reasons:[]},
+      {tag:"#A",name:"Primeiro da Ladder",position:null,trophies:10000,previousRecord:9990,improvement:10,warMedals:900,decksUsed:4,eligible:false,reasons:["Menos de 1.600 medalhas na guerra"]},
+      {tag:"#OLD",name:"Saiu do clã",position:null,trophies:8000,previousRecord:8000,improvement:0,warMedals:2000,decksUsed:16,eligible:false,reasons:["Sem superação positiva do recorde"]},
     ],
   }}}));
   await page.route("**/api/wars/current", r => r.fulfill({json:{
@@ -142,22 +143,27 @@ test("ranking distingue meta de guerra, elegibilidade e leitura parcial", async 
   await page.goto("/ladder");
   await expect(page.locator(".clan-ranking")).toHaveAttribute("open","");
   const rows = page.locator(".clan-ranking tbody tr");
-  await expect(rows.nth(0)).toContainText("Meta não atingida");
-  await expect(rows.nth(0)).toContainText("4/16");
-  await expect(rows.nth(1)).toContainText("1.650");
-  await expect(rows.nth(1)).toContainText("Vencedor");
-  await expect(rows.nth(2)).toContainText("Elegível");
-  await expect(rows.nth(3)).toContainText("Sem superação positiva");
-  await expect(rows.nth(1)).toHaveClass(/ladder-eligible/);
-  await expect(rows.nth(2)).toHaveClass(/ladder-eligible/);
-  await expect(rows.nth(0)).toHaveClass(/ladder-missed/);
-  await expect(rows.nth(3)).not.toHaveClass(/ladder-missed|ladder-eligible/);
-  await expect(rows.nth(0).locator("td").first()).toHaveCSS("background-color", "rgb(59, 49, 38)");
-  await expect(rows.nth(2).locator("td").first()).toHaveCSS("background-color", "rgb(35, 75, 62)");
-  await expect(rows.nth(2)).toHaveAttribute("aria-current","true");
-  await expect(rows.nth(2).locator("td").first()).not.toHaveCSS("box-shadow","none");
-  await expect(page.locator(".clan-ranking tr.ladder-eligible")).toHaveCount(2);
+  await expect(rows.first()).toContainText("Vencedor da disputa");
+  await expect(rows.first()).toContainText("+388");
+  await expect(rows.first()).toHaveClass(/ladder-eligible/);
+  await expect(rows.nth(1)).toHaveAttribute("aria-current","true");
+  await expect(rows.nth(1).locator("td").first()).toHaveCSS("background-color", "rgb(35, 75, 62)");
+  await expect(rows.nth(2)).toContainText("Meta não atingida");
+  await expect(rows.nth(2).locator("td").first()).toHaveCSS("background-color", "rgb(59, 49, 38)");
+  await expect(rows.nth(3)).toContainText("Saiu do clã");
+  const filter = page.getByRole("checkbox",{name:"Somente elegíveis ao Fantasma Lendário"});
+  await expect(filter).not.toBeChecked();
+  await filter.check();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator("td:first-child")).toHaveText(["1º","2º"]);
+  await filter.uncheck();
+  await expect(rows).toHaveCount(4);
+  await filter.check();
   await page.getByRole("button",{name:"Semana em andamento"}).click();
+  await expect(filter).toHaveCount(0);
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Primeiro da Ladder");
+  await expect(rows.first()).toContainText("+500");
   await expect(rows.nth(0)).toContainText("Meta de guerra atingida");
   await expect(rows.nth(1)).toContainText("Sem leitura");
   await expect(rows.nth(3)).toContainText("0/16");

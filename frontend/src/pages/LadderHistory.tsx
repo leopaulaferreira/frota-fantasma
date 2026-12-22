@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { TrendingUp, Mountain, CalendarDays, Activity } from "lucide-react";
 import { artInteraction } from "../components/royale";
 import { Link, useSearchParams } from "react-router-dom";
-import { LadderRankingTable, type Climber, type IncompleteClimb } from "./LadderRanking";
+import { ClosingWinnerCard, LadderRankingTable, type Climber, type IncompleteClimb, type EligibilityFilter } from "./LadderRanking";
 import { mondayOf, shiftWeek } from "../lib/weeks";
 import { Heading, QueryState, Empty } from "../components/ui";
 import { useApi, date } from "../lib/api";
@@ -324,22 +324,23 @@ function ClanClimbCard({ climb, onSelect, closing }: { climb?: ClanClimb; onSele
   </article>;
 }
 
-type RankingDisclosure = { periodLabel: string; live: boolean; setLive: (live: boolean) => void; week: string; historical: boolean; rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
+type RankingDisclosure = EligibilityFilter & { periodLabel: string; live: boolean; setLive: (live: boolean) => void; week: string; historical: boolean; rankingOpen: boolean; setRankingOpen: (open: boolean) => void };
 
-function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, closing, week, historical, live, setLive, periodLabel }: {
+function ClanRanking({ climb, selectedTag, onSelect, rankingOpen, setRankingOpen, closing, week, historical, live, setLive, periodLabel, onlyEligible, setOnlyEligible }: {
   climb: ClanClimb; selectedTag: string; onSelect: (tag: string) => void;
   closing: boolean;
 } & RankingDisclosure) {
   const unranked = climb.unranked ?? [];
   const total = climb.compared + unranked.length;
   return <details className="panel clan-ranking" open={rankingOpen} onToggle={e => setRankingOpen(e.currentTarget.open)}>
-    <summary>Ranking de troféus do período · {periodLabel} · {total} membros</summary>
-    {total > 0 ? <>
+    <summary>{live && !historical ? `Ranking de troféus do período · ${periodLabel} · ${total} membros` : "Classificação do Fantasma Lendário"}</summary>
+    {live && !historical && <>
     {climb.firstAt && climb.lastAt && climb.firstAt !== climb.lastAt && <p>Ganho líquido entre as coletas de {dateTime(climb.firstAt)} e {dateTime(climb.lastAt)} (São Paulo).</p>}
     {unranked.length > 0 && <p className="muted">{climb.compared} com variação calculada · {unranked.length} sem duas leituras comparáveis.</p>}
+    {total === 0 && <p>Nenhum membro observado neste período.</p>}
+    </>}
     {rankingOpen && <LadderRankingTable rows={climb.ranking} unranked={unranked} selectedTag={selectedTag} onSelect={onSelect}
-      closing={closing} week={week} historical={historical} live={live} setLive={setLive} />}
-    </> : <p>Nenhum membro observado neste período.</p>}
+      closing={closing} week={week} historical={historical} live={live} setLive={setLive} onlyEligible={onlyEligible} setOnlyEligible={setOnlyEligible} />}
   </details>;
 }
 
@@ -404,7 +405,9 @@ function TrophyHistory({ data, onSelect, closingMode, ...disclosure }: { data: H
         </> : (
         <Empty>Sem leituras de troféus deste membro no período.</Empty>
       )}
-        <ClanClimbCard closing={closingMode} climb={data.clanClimb} onSelect={onSelect} />
+        {disclosure.live && !disclosure.historical
+          ? <ClanClimbCard closing={closingMode} climb={data.clanClimb} onSelect={onSelect} />
+          : <ClosingWinnerCard week={disclosure.historical ? disclosure.week : undefined}/>}
       </div>
       {data.clanClimb ? <ClanRanking closing={closingMode} {...disclosure} selectedTag={data.tag} climb={data.clanClimb} onSelect={onSelect} /> : null}
       {(latest || data.closings.length > 0) && (
@@ -546,6 +549,10 @@ function TrophyHistory({ data, onSelect, closingMode, ...disclosure }: { data: H
 
 export function LadderHistory() {
   const [search] = useSearchParams();
+  return <LadderView key={search.toString()} search={search}/>;
+}
+
+function LadderView({ search }: { search: URLSearchParams }) {
   const [tag, setTag] = useState(search.get("tag") || "");
   const historical = search.has("from") && search.has("to");
   const [reference, setReference] = useState<ClimbReference>(historical ? "PERIOD" : "CLOSING");
@@ -559,6 +566,7 @@ export function LadderHistory() {
   if (reference === "PERIOD" && to) params.set("to", to);
   const q = useApi<History>("/ladder/timeline?" + params, 60000);
   const [live, setLive] = useState(false);
+  const [onlyEligible, setOnlyEligible] = useState(false);
   const [rankingOpen, setRankingOpen] = useState(!historical);
   const disputeMonday = reference === "PERIOD" ? mondayOf(to) : "";
   const isDispute = Boolean(disputeMonday);
@@ -593,7 +601,7 @@ export function LadderHistory() {
           <div className="ladder-period-options">
             {periodOptions.filter(option => historical || option.value !== "PERIOD").map(option => (
               <button key={option.value} type="button" aria-pressed={reference === option.value}
-                onClick={() => { setReference(option.value); setRankingOpen(true); }}>{option.label}</button>
+                onClick={() => { setReference(option.value); setLive(option.value !== "PERIOD"); setRankingOpen(true); }}>{option.label}</button>
             ))}
           </div>
         </fieldset>
@@ -633,7 +641,7 @@ export function LadderHistory() {
           </p>
         )}
       <QueryState query={q}>
-        {q.data && <TrophyHistory periodLabel={periodOptions.find(o => o.value === reference)!.label} live={live} setLive={setLive} week={awardWeek} historical={isDispute} closingMode={reference === "CLOSING"} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
+        {q.data && <TrophyHistory onlyEligible={onlyEligible} setOnlyEligible={setOnlyEligible} periodLabel={periodOptions.find(o => o.value === reference)!.label} live={live} setLive={setLive} week={awardWeek} historical={isDispute} closingMode={reference === "CLOSING"} rankingOpen={rankingOpen} setRankingOpen={setRankingOpen} key={params.toString()} data={q.data} onSelect={setTag} />}
       </QueryState>
       <details
         className="panel ladder-monitor"
