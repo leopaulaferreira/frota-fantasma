@@ -95,7 +95,6 @@ function WinnerSummary({
   winner: LegendaryCandidate;
   result: NonNullable<LegendaryOverview["result"]>;
 }) {
-  const [copied, setCopied] = useState("");
   const tied = result.candidates.filter(
     (c) =>
       c.eligible &&
@@ -106,7 +105,15 @@ function WinnerSummary({
   if (tied.some((c) => c.warMedals === winner.warMedals))
     decision = "Com superação e medalhas iguais, a ordem das tags decidiu.";
   else if (tied.length) decision = "O desempate foi pelas medalhas de guerra.";
-  const text = `Fantasma Lendário · ${result.cycle.official ? "Oficial" : "Experimental"} · ${date(result.cycle.week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
+  return <LegendaryWinnerSummary winner={winner} week={result.cycle.week} official={result.cycle.official}
+    allowCopy={allowCopy} decision={decision} />;
+}
+
+export function LegendaryWinnerSummary({ winner, week, official, allowCopy, decision = "" }: {
+  winner: LegendaryCandidate; week: string; official: boolean; allowCopy: boolean; decision?: string;
+}) {
+  const [copied, setCopied] = useState("");
+  const text = `Fantasma Lendário · ${official ? "Oficial" : "Experimental"} · ${date(week)}. ${winner.name} fechou com ${value(winner.trophies)} troféus. Superou o recorde anterior de ${value(winner.previousRecord)} em ${value(winner.improvement)}, fez ${value(winner.warMedals)} medalhas e usou ${value(winner.decksUsed)} decks.`;
   return (
     <div className="legendary-verdict">
       <p>

@@ -2,6 +2,7 @@ import { useRecommendationFilters } from "../lib/recommendationFilters";
 import { twoClosedBelow, type WeeklyReviewReport } from "../lib/weeklyReview";
 import { mondayOf } from "../lib/weeks";
 import { TraditionalAwardSummary } from "../components/TraditionalAwardSummary";
+import { LegendaryHistoryCard, type LegendaryHistoryEntry } from "../components/LegendaryHistory";
 import { LegendaryAward } from "../components/LegendaryAward";
 import { ElderProspects } from "../components/ElderProspects";
 import { useAdmin } from "../lib/auth";
@@ -438,14 +439,15 @@ export function Awards() {
           </p>
         </div>
       )}
-      <h2>Títulos tradicionais formalizados</h2>
-      <Paged<Award>
-        path="/recommendations/awards"
+      <h2>Histórico de premiações</h2>
+      <Paged<Award | LegendaryHistoryEntry>
+        path="/recommendations/awards/history"
         refetchInterval={60000}
         render={(items) => (
           <div className="timeline">
-            {items.map((a) => (
-              <article key={a.week + a.title}>
+            {items.map((a) => a.evaluationId === null
+              ? <LegendaryHistoryCard key={a.week + a.title} entry={a} />
+              : <article key={a.week + a.title}>
                 <small>
                   Semana de {date(a.week)} · formalizado em{" "}
                   {date(a.finalizedAt)}
@@ -467,7 +469,7 @@ export function Awards() {
                   Avaliação original →
                 </Link>
               </article>
-            ))}
+            )}
           </div>
         )}
       />

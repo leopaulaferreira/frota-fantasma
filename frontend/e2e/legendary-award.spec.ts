@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { report } from "./fixtures";
+import { award, report } from "./fixtures";
 import type { LegendaryOverview, LegendaryCandidate } from "../src/components/LegendaryAward";
 
 const candidate: LegendaryCandidate = {
@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
     await route.fulfill({ json: data });
   });
 });
-test("primeira coleta não inventa vencedor nem trata ausência como zero", async ({ page }) => {
+test("primeira coleta não inventa vencedor nem trata ausência como zero", async ({ page, isMobile }) => {
   await page.goto("/premiacoes");
   const section = page.getByRole("region", { name: "Fantasma Lendário", exact: true });
   await expect(section.getByText("Aguardando dados para comparação")).toBeVisible();
@@ -47,10 +47,15 @@ test("primeira coleta não inventa vencedor nem trata ausência como zero", asyn
   const cards = page.locator(".awards-four > .royale-award");
   await expect(cards).toHaveCount(4);
   const boxes = await cards.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).offsetTop));
-  expect(new Set(boxes).size).toBe(1);
+  expect(new Set(boxes).size).toBe(isMobile ? 4 : 1);
   await expect(page.locator('.award-03:not(.legendary-card) .award-character')).toHaveAttribute('src', '/assets/royale/phoenix.png');
   const ghost = page.locator('.legendary-card');
   await expect(ghost.locator('.award-character')).toHaveAttribute('src', '/assets/royale/royal-ghost.png');
+  if (isMobile) {
+    await ghost.tap({ position: { x: 30, y: 30 } });
+    expect(await ghost.evaluate(el => el.style.getPropertyValue('--art-x'))).toBe('');
+    return;
+  }
   await ghost.hover({ position: { x: 30, y: 30 } });
   await expect.poll(() => ghost.evaluate(el => el.style.getPropertyValue('--art-x'))).not.toBe('');
   await page.mouse.move(0, 0);
@@ -216,4 +221,23 @@ test("resumo distingue projeção, evidência formalizada e categoria sem venced
   const summary = guardian.locator(".legendary-verdict p");
   await expect(summary).toContainText("venceu com um pico observado de 586 doações");
   await expect(page.locator(".awards-four").getByRole("button", {name:"Copiar resumo"})).toHaveCount(0);
+});
+
+test("histórico reúne os títulos e abre a apuração original do Fantasma", async ({ page }) => {
+  const week = "2026-11-30";
+  const ghost = {week, evaluationId:null, finalizedAt:week, title:"FANTASMA_LENDARIO", evidence:{
+    official:false, status:"COMPLETE", winner:candidate, baseline:false,
+  }};
+  const items = [award, ghost, {...ghost, week:"2026-11-23", evidence:{...ghost.evidence, winner:null, baseline:true}}];
+  await page.route("**/api/recommendations/awards/history?*", r => r.fulfill({json:{items, page:0, size:20, totalElements:3}}));
+  await page.route("**/api/legendary-awards?*week=2026-11-30", r => r.fulfill({json:result(week)}));
+  await page.goto("/premiacoes");
+  const cards = page.locator(".timeline > article");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first().getByText("Avaliação original →")).toBeVisible();
+  await expect(cards.nth(1)).toContainText("Experimental");
+  await expect(cards.nth(1)).toContainText("11.200 troféus");
+  await expect(cards.last()).toContainText("Base registrada");
+  await cards.nth(1).getByRole("link", {name:"Apuração original →"}).click();
+  await expect(page.getByLabel("Encerramento do ciclo")).toHaveValue(week);
 });
