@@ -85,6 +85,9 @@ public class RecommendationService {
         repository.insertAwards(api.clanTag(),batch);
         return repository.awards(api.clanTag(),evaluation.week()).orElseThrow();
     }
+    public Page<ReceivedAward> awardHistory(int page, int size) {
+        return repository.awardHistory(api.clanTag(), page, size);
+    }
     public Page<ReceivedAward> receivedAwards(String tag, int page, int size) {
         return repository.receivedAwards(api.clanTag(), tag, page, size);
     }

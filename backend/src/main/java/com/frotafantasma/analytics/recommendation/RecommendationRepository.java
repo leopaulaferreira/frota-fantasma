@@ -87,6 +87,40 @@ public class RecommendationRepository {
                 (r,n)->new FinalAward(r.getString(1),r.getString(2),tree(r.getString(3))),clan,week);
         return Optional.of(new AwardBatch(week,b.evaluationId(),b.finalizedAt(),b.timezone(),awards));
     }
+    private static final String TRADITIONAL_AWARDS = """
+            select a.week,b.evaluation_id,b.finalized_at,a.title,a.player_tag,a.evidence
+            from effective_weekly_award a join weekly_award_batch b on b.clan_tag=a.clan_tag and b.week=a.week
+            """;
+
+    private ReceivedAward receivedAward(java.sql.ResultSet r, int row) throws java.sql.SQLException {
+        return new ReceivedAward(r.getObject("week", LocalDate.class), r.getObject("evaluation_id", UUID.class),
+                r.getTimestamp("finalized_at").toInstant(), r.getString("title"), r.getString("player_tag"),
+                tree(r.getString("evidence")));
+    }
+
+    public Page<ReceivedAward> awardHistory(String clan, int page, int size) {
+        long total = sql.queryForObject("""
+                select (select count(*) from effective_weekly_award where clan_tag=?)
+                     + (select count(*) from legendary_cycle where clan_tag=? and finalized_at is not null)
+                """, Long.class, clan, clan);
+        var items = sql.query(TRADITIONAL_AWARDS + """
+                where a.clan_tag=?
+                union all
+                select c.week, null, c.finalized_at, 'FANTASMA_LENDARIO', c.winner_tag,
+                       jsonb_build_object('official', c.official, 'status', c.status, 'winner', winner.member,
+                           'baseline', c.status='COMPLETE' and c.winner_tag is null
+                               and jsonb_array_length(c.result->'candidates')>0 and not exists (
+                                   select 1 from jsonb_array_elements(c.result->'candidates') m
+                                   where m->>'previousRecord' is not null))
+                from legendary_cycle c
+                left join lateral jsonb_array_elements(c.result->'candidates') winner(member)
+                    on winner.member->>'tag'=c.winner_tag
+                where c.clan_tag=? and c.finalized_at is not null
+                order by week desc, title, player_tag limit ? offset ?
+                """, this::receivedAward, clan, clan, size, (long)page * size);
+        return new Page<>(items, page, size, total);
+    }
+
     public Page<ReceivedAward> receivedAwards(String clan, String tag, int page, int size) {
         String filter = " where a.clan_tag=?" + (tag == null ? "" : " and a.player_tag=?");
         var args = new java.util.ArrayList<Object>();
@@ -94,12 +128,8 @@ public class RecommendationRepository {
         if (tag != null) args.add(tag);
         long total = sql.queryForObject("select count(*) from weekly_award a" + filter, Long.class, args.toArray());
         args.add(size); args.add((long) page * size);
-        var items = sql.query("""
-                select a.week,b.evaluation_id,b.finalized_at,a.title,a.player_tag,a.evidence
-                from effective_weekly_award a join weekly_award_batch b on b.clan_tag=a.clan_tag and b.week=a.week
-                """ + filter + " order by a.week desc,a.title,a.player_tag limit ? offset ?",
-                (r,n) -> new ReceivedAward(r.getObject(1,LocalDate.class),r.getObject(2,UUID.class),
-                        r.getTimestamp(3).toInstant(),r.getString(4),r.getString(5),tree(r.getString(6))),args.toArray());
+        var items = sql.query(TRADITIONAL_AWARDS + filter + " order by a.week desc,a.title,a.player_tag limit ? offset ?",
+                this::receivedAward, args.toArray());
         return new Page<>(items,page,size,total);
     }
     public void insertAwards(String clan, AwardBatch batch) {
