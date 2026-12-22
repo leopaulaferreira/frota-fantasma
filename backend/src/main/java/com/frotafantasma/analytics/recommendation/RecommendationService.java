@@ -85,8 +85,12 @@ public class RecommendationService {
         repository.insertAwards(api.clanTag(),batch);
         return repository.awards(api.clanTag(),evaluation.week()).orElseThrow();
     }
-    public Page<ReceivedAward> awardHistory(int page, int size) {
-        return repository.awardHistory(api.clanTag(), page, size);
+    public List<AwardRecipient> awardRecipients() {
+        return repository.awardRecipients(api.clanTag());
+    }
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Page<ReceivedAward> awardHistory(int page, int size, String title, String tag) {
+        return repository.awardHistory(api.clanTag(), page, size, title, tag);
     }
     public Page<ReceivedAward> receivedAwards(String tag, int page, int size) {
         return repository.receivedAwards(api.clanTag(), tag, page, size);

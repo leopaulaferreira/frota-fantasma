@@ -24,6 +24,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const data = path === "/api/auth/me" ? { username: "viewer", roles: ["VIEWER"] }
+      : path === "/api/recommendations/awards/recipients" ? [{tag:"#AAA", name:candidate.name}]
       : path === "/api/analytics" ? report
       : path === "/api/recommendations/automation" ? { enabled: true, pending: false, closingWeek: "2026-11-30", schedule: "Segunda-feira às 06h", timezone: "America/Sao_Paulo" }
       : path === "/api/legendary-awards" ? baseline
@@ -231,7 +232,12 @@ test("histórico reúne os títulos e abre a apuração original do Fantasma", a
     official:false, status:"COMPLETE", winner:candidate, baseline:false,
   }};
   const items = [award, ghost, {...ghost, week:"2026-11-23", evidence:{...ghost.evidence, winner:null, baseline:true}}];
-  await page.route("**/api/recommendations/awards/history?*", r => r.fulfill({json:{items, page:0, size:20, totalElements:3}}));
+  await page.route("**/api/recommendations/awards/history?*", r => {
+    const query = new URL(r.request().url()).searchParams;
+    const list = items.filter(item => (!query.has("title") || query.get("title") === item.title)
+      && (!query.has("tag") || ("winner" in item.evidence && item.evidence.winner?.tag === query.get("tag"))));
+    return r.fulfill({json:{items:list, page:0, size:20, totalElements:list.length}});
+  });
   await page.route("**/api/legendary-awards?*week=2026-11-30", r => r.fulfill({json:result(week)}));
   await page.goto("/premiacoes");
   const cards = page.locator(".timeline > article");
@@ -241,6 +247,15 @@ test("histórico reúne os títulos e abre a apuração original do Fantasma", a
   await expect(page.locator(".timeline").getByRole("button", {name:"Copiar resumo"})).toHaveCount(0);
   await expect(cards.nth(1)).toContainText("11.200 troféus");
   await expect(cards.last()).toContainText("Base registrada");
+  const filters = page.getByRole("group", {name:"Filtrar histórico de premiações"});
+  await filters.getByLabel("Título").selectOption("FANTASMA_LENDARIO");
+  await expect(cards).toHaveCount(2);
+  await filters.getByLabel("Membro").selectOption("#AAA");
+  await expect(cards).toHaveCount(1);
+  await filters.getByLabel("Título").selectOption("GUARDIAO_DA_FROTA");
+  await expect(page.getByText("Nenhuma premiação encontrada nesta seleção.")).toBeVisible();
+  await filters.getByRole("button", {name:"Limpar filtros"}).click();
+  await expect(cards).toHaveCount(3);
   await cards.nth(1).getByRole("link", {name:"Apuração original →"}).click();
   await expect(page.getByLabel("Encerramento do ciclo")).toHaveValue(week);
 });

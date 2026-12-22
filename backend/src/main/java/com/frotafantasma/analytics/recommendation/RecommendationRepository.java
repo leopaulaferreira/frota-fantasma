@@ -98,12 +98,18 @@ public class RecommendationRepository {
                 tree(r.getString("evidence")));
     }
 
-    public Page<ReceivedAward> awardHistory(String clan, int page, int size) {
-        long total = sql.queryForObject("""
-                select (select count(*) from effective_weekly_award where clan_tag=?)
-                     + (select count(*) from legendary_cycle where clan_tag=? and finalized_at is not null)
-                """, Long.class, clan, clan);
-        var items = sql.query(TRADITIONAL_AWARDS + """
+    public List<AwardRecipient> awardRecipients(String clan) {
+        return sql.query("""
+                select tags.tag, coalesce(p.name, tags.tag) as name from (
+                    select player_tag as tag from effective_weekly_award where clan_tag=?
+                    union select winner_tag from legendary_cycle where clan_tag=? and finalized_at is not null and winner_tag is not null
+                ) tags left join player p on p.player_tag=tags.tag
+                order by lower(coalesce(p.name,tags.tag)), tags.tag
+                """, (r,n) -> new AwardRecipient(r.getString("tag"), r.getString("name")), clan, clan);
+    }
+
+    public Page<ReceivedAward> awardHistory(String clan, int page, int size, String title, String tag) {
+        String source = " from (" + TRADITIONAL_AWARDS + """
                 where a.clan_tag=?
                 union all
                 select c.week, null, c.finalized_at, 'FANTASMA_LENDARIO', c.winner_tag,
@@ -116,8 +122,22 @@ public class RecommendationRepository {
                 left join lateral jsonb_array_elements(c.result->'candidates') winner(member)
                     on winner.member->>'tag'=c.winner_tag
                 where c.clan_tag=? and c.finalized_at is not null
-                order by week desc, title, player_tag limit ? offset ?
-                """, this::receivedAward, clan, clan, size, (long)page * size);
+                ) history where true
+                """;
+        List<Object> args = new ArrayList<>(List.of(clan, clan));
+        if (title != null && !title.isBlank()) {
+            source += " and title=?";
+            args.add(title);
+        }
+        if (tag != null && !tag.isBlank()) {
+            source += " and player_tag=?";
+            args.add(tag);
+        }
+        long total = sql.queryForObject("select count(*)" + source, Long.class, args.toArray());
+        args.add(size);
+        args.add((long)page * size);
+        var items = sql.query("select *" + source + " order by week desc, title, player_tag limit ? offset ?",
+                this::receivedAward, args.toArray());
         return new Page<>(items, page, size, total);
     }
 

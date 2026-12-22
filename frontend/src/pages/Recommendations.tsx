@@ -387,6 +387,14 @@ function EvaluationDetail({ id }: { id: string }) {
   );
 }
 export function Awards() {
+  const [historyTitle, setHistoryTitle] = useState("");
+  const [historyTag, setHistoryTag] = useState("");
+  const recipients = useApi<{tag: string; name: string}[]>("/recommendations/awards/recipients", 60000);
+  const params = new URLSearchParams();
+  if (historyTitle) params.set("title", historyTitle);
+  if (historyTag) params.set("tag", historyTag);
+  const winnerName = (tag: string) => q.data?.players.find(p => p.tag === tag)?.name
+    || recipients.data?.find(p => p.tag === tag)?.name || tag;
   const q = useApi<Report>("/analytics", 60000);
   const automation = useApi<{
     enabled: boolean;
@@ -440,8 +448,26 @@ export function Awards() {
         </div>
       )}
       <h2>Histórico de premiações</h2>
+      <div className="toolbar" role="group" aria-label="Filtrar histórico de premiações">
+        <label>Título
+          <select value={historyTitle} onChange={e => setHistoryTitle(e.target.value)}>
+            <option value="">Todos os títulos</option>
+            {["CAPITAO_DA_GUERRA", "GUARDIAO_DA_FROTA", "ALMA_IMORTAL", "FANTASMA_LENDARIO"].map(key =>
+              <option key={key} value={key}>{title(key)}</option>)}
+          </select>
+        </label>
+        <label>Membro
+          <select value={historyTag} onChange={e => setHistoryTag(e.target.value)}>
+            <option value="">Todos os membros</option>
+            {recipients.data?.map(p => <option key={p.tag} value={p.tag}>{p.name} · {p.tag}</option>)}
+          </select>
+        </label>
+        {recipients.isError && <button onClick={() => recipients.refetch()}>Recarregar membros</button>}
+        {(historyTitle || historyTag) && <button onClick={() => { setHistoryTitle(""); setHistoryTag(""); }}>Limpar filtros</button>}
+      </div>
       <Paged<Award | LegendaryHistoryEntry>
-        path="/recommendations/awards/history"
+        path={"/recommendations/awards/history" + (params.size ? "?" + params.toString() : "")}
+        empty="Nenhuma premiação encontrada nesta seleção."
         refetchInterval={60000}
         render={(items) => (
           <div className="timeline">
@@ -454,11 +480,10 @@ export function Awards() {
                 </small>
                 <h3>{title(a.title)}</h3>
                 <Link to={"/membros/" + encodeURIComponent(a.playerTag)}>
-                  {q.data?.players.find((p) => p.tag === a.playerTag)?.name ||
-                    a.playerTag}
+                  {winnerName(a.playerTag)}
                 </Link>
                 <TraditionalAwardSummary highlight={a.evidence} week={a.week}
-                  name={q.data?.players.find((p) => p.tag === a.playerTag)?.name || a.playerTag}
+                  name={winnerName(a.playerTag)}
                   final decks={a.evidence.result.reason.match(/decks=(\d+)/)?.[1]} />
                 <MetricView
                   compact

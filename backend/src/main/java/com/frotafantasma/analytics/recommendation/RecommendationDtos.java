@@ -35,6 +35,7 @@ public final class RecommendationDtos {
     public record FinalAward(String title, String playerTag, JsonNode evidence) {}
     public record AwardBatch(LocalDate week, UUID evaluationId, Instant finalizedAt, String timezone,
                              List<FinalAward> awards) {}
+    public record AwardRecipient(String tag, String name) {}
     public record ReceivedAward(LocalDate week, UUID evaluationId, Instant finalizedAt,
                                 String title, String playerTag, JsonNode evidence) {}
     public record Page<T>(List<T> items, int page, int size, long totalElements) {}

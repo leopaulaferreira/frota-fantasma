@@ -35,9 +35,14 @@ public class RecommendationController {
     @PostMapping("/evaluations/{id}/finalize-awards")
     @Operation(summary="Formalizar os títulos de uma avaliação encerrada",description="Congela os vencedores locais da semana de publicação. É idempotente para a mesma avaliação e rejeita outra avaliação da semana já formalizada. Limitações das métricas ficam preservadas.")
     public AwardBatch finalizeAwards(@PathVariable UUID id) { return recommendations.finalizeAwards(id); }
+    @GetMapping("/awards/recipients")
+    public java.util.List<AwardRecipient> awardRecipients() { return recommendations.awardRecipients(); }
     @GetMapping("/awards/history")
     public Page<ReceivedAward> awardHistory(@RequestParam(defaultValue="0") @Min(0) int page,
-            @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) { return recommendations.awardHistory(page,size); }
+            @RequestParam(defaultValue="20") @Min(1) @Max(100) int size,
+            @RequestParam(required=false) String title, @RequestParam(required=false) String tag) {
+        return recommendations.awardHistory(page,size,title,tag);
+    }
     @GetMapping("/awards")
     public Page<ReceivedAward> receivedAwards(@RequestParam(defaultValue="0") @Min(0) int page,
             @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) { return recommendations.receivedAwards(null,page,size); }

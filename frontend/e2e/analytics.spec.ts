@@ -74,6 +74,7 @@ test.beforeEach(async ({ page }) => {
         route.request().method() === "POST" ? evaluation : paged([evaluation]);
     else if (path === "/api/recommendations/evaluations/eval-1")
       result = evaluation;
+    else if (path === "/api/recommendations/awards/recipients") result = [];
     else if (path === "/api/recommendations/awards/history" || path.endsWith("/awards")) result = paged([award]);
     else if (
       path.startsWith("/api/recommendations/players/") &&
