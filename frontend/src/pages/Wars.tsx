@@ -113,7 +113,7 @@ export function Wars() {
   const summaries = (list.data?.items || [])
     .filter(
       (w) =>
-        !id || !selected.data || w.publishedAt <= selected.data.war.publishedAt,
+        !id || (selected.data && w.publishedAt <= selected.data.war.publishedAt),
     )
     .slice(0, Math.max(4, count));
   const history = useQueries({
@@ -122,8 +122,14 @@ export function Wars() {
       queryFn: () => api<WarDetail>("/wars/" + w.id),
     })),
   });
-  const historyReady = history.length > 0 && history.every((q) => q.isSuccess);
-  const wars = historyReady ? history.map((q) => q.data!) : [];
+  // Keep the chronological positions intact if a detail is missing.
+  const official: WarDetail[] = [];
+  for (const query of history.slice(0, 4)) {
+    if (!query.data) break;
+    official.push(query.data);
+  }
+  const graphWars = history.slice(0, count).flatMap(q => q.data ? [q.data] : []);
+  const historyReady = official.length > 0 && official.length === Math.min(history.length, 4);
   const comparison = useQuery({
     queryKey: ["war-detail", v("compare")],
     queryFn: () => api<WarDetail>("/wars/" + v("compare")),
@@ -139,8 +145,7 @@ export function Wars() {
         decksUsed: p.decksUsed,
       }));
   const tags = roster.data ? new Set(roster.data.map((m) => m.tag)) : null;
-  const prior = partial ? wars[0] : wars.find((w) => w.war.id !== Number(id));
-  const official = wars;
+  const prior = partial ? official[0] : official.find((w) => w.war.id !== Number(id));
   const anchor = partial
     ? analytics.data?.generatedAt || new Date().toISOString()
     : selected.data?.war.publishedAt || "";
@@ -176,7 +181,7 @@ export function Wars() {
       .filter((x): x is number => x !== null);
     const rec = recurrence(
       p.playerTag,
-      official.slice(0, count),
+      official,
       membership.data || [],
       anchor,
     );
@@ -237,8 +242,7 @@ export function Wars() {
       }
       if (
         v("recurrence") &&
-        (!historyReady ||
-          !membership.isSuccess ||
+        (!membership.isSuccess ||
           !p.rec[v("recurrence") as keyof typeof p.rec])
       )
         return false;
@@ -296,7 +300,7 @@ export function Wars() {
       {label}
       <select
         aria-label={label}
-        value={v(key)}
+        value={key === "period" && count === 4 ? "" : v(key)}
         onChange={(e) => set(key, e.target.value)}
       >
         <option value="">
@@ -353,12 +357,6 @@ export function Wars() {
             ))}
           </select>
         </label>
-        {select("period", "Período de análise", [
-          ["2", "Últimas 2"],
-          ["4", "Últimas 4"],
-          ["6", "Últimas 6"],
-          ["10", "Últimas 10"],
-        ])}
         <label>
           Comparar com
           <select
@@ -783,15 +781,18 @@ export function Wars() {
         </div>
         <details>
           <summary>Histórico visual do clã · {count} guerras</summary>
+          {select("period", "Período do gráfico", [
+            ["2", "Últimas 2"], ["6", "Últimas 6"], ["10", "Últimas 10"],
+          ])}
           <section className="evolution-card">
             <h3>Pontos observados do clã</h3>
-            <BarChart title="Pontos do clã por guerra" unit="pontos" bars={wars.slice(0,count).reverse().map(w => {
+            <BarChart title="Pontos do clã por guerra" unit="pontos" bars={[...graphWars].reverse().map(w => {
               const t = totals(w.participants);
               return {id: w.war.id, value: t.sum, label: date(w.war.publishedAt).slice(0,5),
                 period: warLabel(w.war,zone), partial: !t.complete,
                 detail: `${t.sample}/${t.total} registros · ${w.war.source || "DIRECT_API"}`};
             })} />
-            {wars.slice(0,count).map(w => <Link className="war-chart-link" key={w.war.id} to={"/guerras/" + w.war.id + "?" + url.toString()}>{warLabel(w.war, zone)} →</Link>)}
+            {graphWars.map(w => <Link className="war-chart-link" key={w.war.id} to={"/guerras/" + w.war.id + "?" + url.toString()}>{warLabel(w.war, zone)} →</Link>)}
           </section>
         </details>
       </QueryState>

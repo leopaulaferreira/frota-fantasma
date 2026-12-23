@@ -182,3 +182,14 @@ test("cinco indicadores alinhados e detalhes acessíveis", async ({ page }, info
   }
   await summary.screenshot({path: `test-results/war-summary-${info.project.name}.png`});
 });
+
+test("período do gráfico não limita a regra de três das últimas quatro", async ({page}) => {
+  await page.goto("/guerras/1?period=2&recurrence=threeFour");
+  await expect(page.locator(".war-player-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".war-player-table tbody")).toContainText("#A");
+  await page.getByText("Histórico visual do clã · 2 guerras").click();
+  await expect(page.locator(".war-chart-link")).toHaveCount(2);
+  await page.getByLabel("Período do gráfico").selectOption("");
+  await expect(page.locator(".war-chart-link")).toHaveCount(4);
+  await expect(page.locator(".war-player-table tbody tr")).toHaveCount(1);
+});
