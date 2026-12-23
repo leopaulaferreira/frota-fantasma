@@ -385,6 +385,7 @@ main .war-today details.panel { padding: 0 18px; }
 .season-matrix .table-scroll { overflow-x: auto; margin-bottom: 14px; }
 .season-week-counts { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 12px; color: var(--text-secondary); font-size: .77rem; }
 .season-week-counts b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.closing-shortfall { display: block; color: var(--state-warning); font-weight: 600; font-size: .76rem; }
 .season-matrix caption { text-align: left; color: var(--text-secondary); padding-block: 10px; font-size: .82rem; }
 .season-matrix :is(th, td) small { display: block; font-size: .72rem; font-weight: 400; white-space: nowrap; }
 .season-cell { display: inline-block; padding: 4px 10px; border-radius: 5px; background: #203c47; font-variant-numeric: tabular-nums; }

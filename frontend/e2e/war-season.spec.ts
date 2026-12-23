@@ -24,6 +24,7 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   season.days[0].members.push({ tag: "#D", name: "Membro recorrente", decks: 2, dailyPoints: null });
   season.days[1].members.push({ tag: "#D", name: "Membro recorrente", decks: 0, dailyPoints: 0 });
   await page.route("**/api/auth/me", r => r.fulfill({json:{username:"teste",roles:["ADMIN"]}}));
+  await page.route("**/api/clan/members", r => r.fulfill({json:[{tag:"#P",name:"Nome atualizado"}]}));
   await page.route("**/api/wars/season", r => r.fulfill({json:season}));
   await page.goto("/guerra-de-hoje");
   await expect(page.getByRole("button", {pressed:true})).toContainText("17/12");
@@ -74,6 +75,18 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(matrix.locator("tbody th")).toHaveText([
     "Abaixo em decks", "Abaixo em medalhas", "Parcial confirmado", "Só no resultado oficial",
   ]);
+  const reason = page.getByLabel("Meta que faltou");
+  await expect(reason.locator("option")).toHaveText([
+    "Qualquer meta (4)", "Só decks (1)", "Só medalhas (1)", "Decks e medalhas (1)", "Abaixo em uma meta · outra sem leitura (1)",
+  ]);
+  await reason.selectOption("both");
+  await expect(matrix.locator("tbody th")).toHaveText(["Só no resultado oficial"]);
+  await reason.selectOption("");
+  const currentOnly = page.getByRole("checkbox", {name:"Somente membros atuais"});
+  await currentOnly.check();
+  await expect(matrix.locator("tbody th")).toHaveText(["Abaixo em decks"]);
+  await expect(reason.locator("option").first()).toHaveText("Qualquer meta (1)");
+  await currentOnly.uncheck();
   const filter = page.getByRole("checkbox", {name: "Uso parcial ou zero decks em 2 ou mais dias"});
   await filter.check();
   await expect(page.getByText("Nenhum membro nesta seleção com resultado oficial abaixo das metas.")).toBeVisible();

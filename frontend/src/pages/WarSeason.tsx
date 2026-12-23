@@ -145,6 +145,21 @@ function isBattle(day?: Day) {
   return ["warday", "colosseum"].includes(day?.type?.toLowerCase() ?? "");
 }
 
+const closingReasons = {
+  decks: "Só decks", medals: "Só medalhas", both: "Decks e medalhas",
+  partial: "Abaixo em uma meta · outra sem leitura",
+} as const;
+
+function missedGoal(score?: FinalScore): keyof typeof closingReasons | null {
+  if (!score) return null;
+  const decks = score.decks != null && score.decks < 16;
+  const medals = score.medals != null && score.medals < 1600;
+  if (!decks && !medals) return null;
+  if (score.decks == null || score.medals == null) return "partial";
+  if (decks && medals) return "both";
+  return decks ? "decks" : "medals";
+}
+
 function WeekMatrix({
   days,
   periods,
@@ -160,6 +175,10 @@ function WeekMatrix({
 }) {
   const [onlyRepeated, setOnlyRepeated] = useState(false);
   const [onlyBelowGoal, setOnlyBelowGoal] = useState(false);
+  const [reasonFilter, setReasonFilter] = useState("");
+  const [onlyCurrent, setOnlyCurrent] = useState(false);
+  const roster = useApi<{tag: string}[]>("/clan/members", 60000);
+  const currentTags = new Set(roster.data?.map(p => p.tag));
   const filterClosing = closing != null && onlyBelowGoal;
   const rows = new Map<string, { name: string; cells: Map<number, DeckRow> }>();
   const observedPeriods = periods.filter(
@@ -184,19 +203,21 @@ function WeekMatrix({
   for (const score of scores.values()) {
     if (!rows.has(score.tag)) rows.set(score.tag, { name: score.name, cells: new Map() });
   }
-  const visibleRows = Array.from(rows, ([tag, row]) => {
+  const candidates = Array.from(rows, ([tag, row]) => {
     const counts = { done: 0, started: 0, waiting: 0, unknown: 0 };
     for (const period of observedPeriods) {
       counts[deckStatus(row.cells.get(period)?.decks)]++;
     }
-    return { tag, row, counts, score: scores.get(tag) };
+    const score = scores.get(tag);
+    return { tag, row, counts, score, reason: missedGoal(score) };
   })
     .filter(
       ({ counts }) => !onlyRepeated || counts.started + counts.waiting >= 2,
     )
-    .filter(({ score }) => !filterClosing ||
-      (score?.decks != null && score.decks < 16) ||
-      (score?.medals != null && score.medals < 1600))
+    .filter(({tag}) => !onlyCurrent || currentTags.has(tag));
+  const belowGoal = candidates.filter(p => p.reason != null);
+  const visibleRows = (filterClosing ? belowGoal : candidates)
+    .filter(p => !filterClosing || !reasonFilter || p.reason === reasonFilter)
     .sort((a, b) => a.row.name.localeCompare(b.row.name, "pt-BR"));
   const columns = periods.map((period) => {
     const day = days.get(period);
@@ -223,6 +244,12 @@ function WeekMatrix({
       {rows.size ? (
         <>
           <label className="check">
+            <input type="checkbox" checked={onlyCurrent} disabled={!roster.data}
+              onChange={e => setOnlyCurrent(e.target.checked)} />
+            Somente membros atuais
+          </label>
+          {roster.isError && !roster.data && <p role="status">Elenco atual indisponível. <button onClick={() => roster.refetch()}>Tentar novamente</button></p>}
+          <label className="check">
             <input
               type="checkbox"
               checked={onlyRepeated}
@@ -232,10 +259,17 @@ function WeekMatrix({
           </label>
           <label className="check">
             <input type="checkbox" checked={filterClosing} disabled={closing == null}
-              onChange={e => setOnlyBelowGoal(e.target.checked)} />
+              onChange={e => { setOnlyBelowGoal(e.target.checked); setReasonFilter(""); }} />
             Menos de 16 decks ou de 1.600 medalhas no fechamento oficial
           </label>
-          {(onlyRepeated || filterClosing) && (
+          {filterClosing && <label>Meta que faltou
+            <select value={reasonFilter} onChange={e => setReasonFilter(e.target.value)}>
+              <option value="">Qualquer meta ({belowGoal.length})</option>
+              {Object.entries(closingReasons).map(([key, label]) =>
+                <option key={key} value={key}>{label} ({belowGoal.filter(p => p.reason === key).length})</option>)}
+            </select>
+          </label>}
+          {(onlyCurrent || onlyRepeated || filterClosing) && (
             <p role="status" className="muted">
               {visibleRows.length} de {rows.size} membros nesta seleção.
             </p>
@@ -268,7 +302,7 @@ function WeekMatrix({
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map(({ tag, row, counts, score }) => (
+                  {visibleRows.map(({ tag, row, counts, score, reason }) => (
                     <tr key={tag}>
                       <th scope="row">
                         <Link to={`/membros/${tagPath(tag)}`}>{row.name}</Link>
@@ -327,6 +361,7 @@ function WeekMatrix({
                         );
                       })}
                       <td>{score ? <>
+                        {reason && <span className="closing-shortfall">{closingReasons[reason]}</span>}
                         <b>{score.decks ?? "—"}/16 decks</b>
                         <small>{score.medals == null ? "Medalhas indisponíveis" : pointsFormat.format(score.medals) + " medalhas"}</small>
                       </> : <span className="muted">{closing ? "Sem registro individual" : "Aguardando resultado"}</span>}</td>
@@ -339,6 +374,7 @@ function WeekMatrix({
             <Empty>
               {filterClosing
                 ? "Nenhum membro nesta seleção com resultado oficial abaixo das metas."
+                : onlyCurrent ? "Nenhum membro do elenco atual nesta seleção."
                 : "Nenhum membro com uso parcial ou zero em dois dias de batalha desta semana."}
             </Empty>
           )}
