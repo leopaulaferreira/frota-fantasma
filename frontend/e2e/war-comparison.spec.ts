@@ -263,3 +263,15 @@ test("hierarquia compacta preserva perfil e metadados da publicação",async({pa
   await expect(table.getByText("Temporada 137 · seção 3")).toBeVisible();
   await expect(table.locator(".comparison-metadata[open]").getByText("Resultado oficial",{exact:true})).toBeVisible();
 });
+
+test("um único controle de ordenação aceita links antigos e filtros de média", async ({page}) => {
+  await page.goto("/comparativo?performance=asc");
+  const order = page.getByRole("combobox", {name:"Ordenação", exact:true});
+  await expect(order).toHaveValue("latestAsc");
+  await order.selectOption("latestDesc");
+  await expect(page).not.toHaveURL(/performance=asc/);
+  await page.getByText("Desempenho e critérios", {exact:true}).click();
+  await page.getByRole("combobox", {name:"Desempenho", exact:true}).selectOption("high");
+  await expect(order).toHaveValue("latestDesc");
+  await expect(page.locator(".comparison-table tbody tr")).toHaveCount(1);
+});

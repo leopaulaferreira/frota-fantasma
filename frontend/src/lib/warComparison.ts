@@ -256,12 +256,7 @@ export function filterRows(rows: ComparisonRow[], params: URLSearchParams) {
       return true;
     })
     .sort((a, b) => {
-      const sort =
-        performance === "asc"
-          ? "latestAsc"
-          : performance === "desc"
-            ? "latestDesc"
-            : params.get("sort") || "averageDesc";
+      const sort = params.get("sort") || "averageDesc";
       if (sort === "name")
         return (
           a.name.localeCompare(b.name, "pt-BR") || a.tag.localeCompare(b.tag)

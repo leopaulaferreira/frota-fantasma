@@ -21,8 +21,19 @@ import {
   type ComparisonRow,
 } from "../lib/warComparison";
 
+function comparisonParams(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  const legacyOrder = next.get("performance");
+  if (legacyOrder === "asc" || legacyOrder === "desc") {
+    next.set("sort", legacyOrder === "asc" ? "latestAsc" : "latestDesc");
+    next.delete("performance");
+  }
+  return next;
+}
+
 export function WarComparison() {
-  const [url, setUrl] = useSearchParams();
+  const [params, setUrl] = useSearchParams();
+  const url = comparisonParams(params);
   const [opened, setOpened] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const roster = useApi<{ tag: string; name: string }[]>("/clan/members");
@@ -78,7 +89,7 @@ export function WarComparison() {
   const donor = analytics.data?.players.find((p) => p.tag === opened);
   const set = (key: string, value: string) =>
     setUrl((p) => {
-      const next = new URLSearchParams(p);
+      const next = comparisonParams(p);
       if (value) next.set(key, value);
       else next.delete(key);
       return next;
@@ -97,10 +108,6 @@ export function WarComparison() {
       <select
         value={url.get(key) || ""}
         onChange={(e) => set(key, e.target.value)}
-        disabled={
-          key === "sort" &&
-          ["asc", "desc"].includes(url.get("performance") || "")
-        }
       >
         {options.map(([value, name]) => (
           <option key={value} value={value}>
@@ -275,8 +282,6 @@ export function WarComparison() {
           <div className="toolbar">
             {control("performance", "Desempenho", [
               ["", "Todos"],
-              ["asc", "Pontuação crescente na última"],
-              ["desc", "Pontuação decrescente na última"],
               ["high", "Média igual ou superior a 2.400"],
               ["low", "Média abaixo de 1.600"],
             ])}
@@ -288,8 +293,7 @@ export function WarComparison() {
             contexto também importam. Referência de 16 decks (quatro por dia,
             quinta a domingo), sem presumir disponibilidade integral. Os filtros
             de pontos e decks mostram registros; somente a revisão por
-            reincidência exige vínculo elegível. Ordenação por pontuação em
-            Desempenho prevalece sobre Ordenação.
+            reincidência exige vínculo elegível.
           </p>
         </details>
         <p role="status">
