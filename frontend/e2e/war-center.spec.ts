@@ -91,6 +91,7 @@ test("filtros combinados, URL, nomes iguais e cobertura", async ({ page }) => {
   await expect(rows).toContainText("#A");
   await page.reload();
   await expect(rows).toHaveCount(1);
+  await page.getByText("Mais filtros", {exact:true}).click();
   await page
     .getByRole("combobox", { name: "Doações", exact: true })
     .selectOption("zero");
@@ -192,4 +193,16 @@ test("período do gráfico não limita a regra de três das últimas quatro", as
   await page.getByLabel("Período do gráfico").selectOption("");
   await expect(page.locator(".war-chart-link")).toHaveCount(4);
   await expect(page.locator(".war-player-table tbody tr")).toHaveCount(1);
+});
+
+test("faixas avançadas combinam pontos e decks e preservam links de vínculo antigos", async ({page}) => {
+  await page.goto("/guerras/1?membership=present&decks=5:8");
+  await expect(page.getByLabel("Vínculo", {exact:true})).toHaveValue("");
+  await expect(page.getByLabel("Decks máximos")).toHaveValue("8");
+  await page.getByLabel("Decks mínimos").fill("7");
+  await expect(page.getByLabel("Decks máximos")).toHaveValue("8");
+  await page.getByLabel("Pontos mínimos").fill("2000");
+  await expect(page.locator(".war-player-table tbody tr")).toHaveCount(1);
+  await page.getByLabel("Pontos mínimos").fill("2100");
+  await expect(page.locator(".war-player-table tbody tr")).toHaveCount(0);
 });

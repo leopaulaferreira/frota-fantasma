@@ -43,9 +43,24 @@ export function Wars() {
   const { id } = useParams();
   const [url, setUrl] = useSearchParams();
   const [open, setOpen] = useState<string | null>(null);
+  const setRange = (metric: "points" | "decks", bound: string, other: string, value: string) =>
+    setUrl(previous => {
+      const next = new URLSearchParams(previous);
+      if (metric === "decks" && !deckPreset && next.get(metric)?.includes(":")) {
+        const [min, max] = next.get(metric)!.split(":");
+        next.set("deckMin", min);
+        next.set("deckMax", max);
+      }
+      value ? next.set(bound, value) : next.delete(bound);
+      if (value || next.get(other)) next.set(metric, "range");
+      else next.delete(metric);
+      return next;
+    });
   const set = (key: string, value: string) =>
     setUrl((p) => {
       const q = new URLSearchParams(p);
+      if (key === "points") { q.delete("min"); q.delete("max"); }
+      if (key === "decks") { q.delete("deckMin"); q.delete("deckMax"); }
       value ? q.set(key, value) : q.delete(key);
       return q;
     });
@@ -237,7 +252,7 @@ export function Wars() {
       )
         return false;
       if (v("decks")) {
-        const [a, b] = v("decks").split(":");
+        const [a, b] = v("decks") === "range" ? [v("deckMin"), v("deckMax")] : v("decks").split(":");
         if (!range(decks, a, b)) return false;
       }
       if (
@@ -295,16 +310,18 @@ export function Wars() {
     ["situation", "Situação"],
   ] as const;
   const hidden = v("hide").split(",");
+  const deckPreset = ["", "0:0", "1:15", "16:16"].includes(v("decks"));
+  const hasAdvancedFilters = v("points") === "range" || !deckPreset || !!v("donations");
   const select = (key: string, label: string, options: string[][]) => (
     <label>
       {label}
       <select
         aria-label={label}
-        value={key === "period" && count === 4 ? "" : v(key)}
+        value={key === "period" && count === 4 || key === "membership" && v(key) === "present" ? "" : v(key)}
         onChange={(e) => set(key, e.target.value)}
       >
         <option value="">
-          {key === "period" ? "Últimas 4 (padrão)" : "Todos"}
+          {key === "period" ? "Últimas 4 (padrão)" : key === "membership" ? "Participantes da guerra" : "Todos"}
         </option>
         {options.map(([value, text]) => (
           <option key={value} value={value}>
@@ -536,27 +553,17 @@ export function Wars() {
           {select("membership", "Vínculo", [
             ["current", "Membros atuais participantes"],
             ["former", "Ex-membros participantes"],
-            ["present", "Presentes na guerra selecionada"],
             ["roster", "Elenco atual, inclusive sem registro"],
           ])}
           {select("points", "Pontuação", [
             ["zero", "Zero"],
             ["low", "Abaixo de 1.600"],
             ["target", "Meta atingida"],
-            ["range", "Intervalo personalizado"],
+            ...(v("points") === "range" ? [["range", "Intervalo personalizado"]] : []),
           ])}
-          {v("points") === "range" && (
-            <>
-              {input("min", "Pontos mínimos")}
-              {input("max", "Pontos máximos")}
-            </>
-          )}
           {select("decks", "Decks usados", [
-            ["0:0", "0"],
-            ["1:4", "1–4"],
-            ["5:8", "5–8"],
-            ["9:15", "9–15"],
-            ["16:16", "16"],
+            ["0:0", "0"], ["1:15", "1–15"], ["16:16", "16"],
+            ...(!deckPreset ? [[v("decks"), v("decks") === "range" ? "Intervalo personalizado" : v("decks").replace(":", "–")]] : []),
           ])}
           {select("recurrence", "Reincidência", [
             ["twoZeroPoints", "Duas guerras zeradas"],
@@ -564,6 +571,25 @@ export function Wars() {
             ["twoBelow", "Duas consecutivas abaixo da meta"],
             ["threeFour", "Três das últimas quatro abaixo"],
           ])}
+          <button onClick={() => setUrl({})}>Limpar filtros</button>
+        </div>
+        <details open={hasAdvancedFilters}>
+          <summary>Mais filtros</summary>
+          <div className="toolbar">
+            {(["points", "decks"] as const).map(metric => {
+              const isPoints = metric === "points";
+              const [min, max] = isPoints ? ["min", "max"] : ["deckMin", "deckMax"];
+              const legacyDecks = !isPoints && !deckPreset && v(metric) !== "range" ? v(metric).split(":") : [];
+              return <fieldset key={metric}>
+                <legend>{isPoints ? "Intervalo de pontos" : "Intervalo de decks"}</legend>
+                {([min, max] as const).map((bound, index) =>
+                  <label key={bound}>{isPoints ? "Pontos" : "Decks"} {index ? "máximos" : "mínimos"}
+                    <input type="number" min="0" max={isPoints ? undefined : 16}
+                      value={v(metric) === "range" ? v(bound) : legacyDecks[index] || ""}
+                      onChange={e => setRange(metric, bound, index ? min : max, e.target.value)} />
+                  </label>)}
+              </fieldset>;
+            })}
           {select("donations", "Doações", [
             ["zero", "Zero confirmado"],
             ["low", "Abaixo de 50 com cobertura"],
@@ -575,12 +601,10 @@ export function Wars() {
               {input("dmax", "Doações máximas")}
             </>
           )}
-          <button onClick={() => setUrl({})}>Limpar filtros</button>
-        </div>
+          </div>
+          <p className="muted">Doações da semana de {date(analytics.data?.week)}. As faixas exigem cobertura completa.</p>
+        </details>
         <p className="muted">
-          Doações referem-se à semana de {date(analytics.data?.week)}, não ao
-          período da batalha selecionada. Filtros de doações exigem cobertura
-          completa; diferenças zero em períodos incompletos não confirmam zero.
           Reincidência exige vínculo anterior à guerra; sem datas oficiais, usa
           margem conservadora de sete dias antes da publicação. Nomes iguais são
           separados pela tag.
