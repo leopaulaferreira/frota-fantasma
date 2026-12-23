@@ -42,9 +42,13 @@ test("tabela ordenável, filtros de histórico e detalhes", async ({
   await expect(rows(page).filter({ hasText: "Viagem avisada" })).toContainText(
     "Conferir vínculo",
   );
-  await page.getByLabel("Critério de revisão").selectOption("twoEligible");
+  const eligible = page.getByLabel("Exigir vínculo comprovado nas duas");
+  await expect(eligible).not.toBeChecked();
+  await eligible.check();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Duas regras");
+  await eligible.uncheck();
+  await expect(rows(page)).toHaveCount(2);
   await page.getByLabel("Critério de revisão").selectOption("two");
   await expect(rows(page)).toHaveCount(1);
   await page.getByLabel("Critério de revisão").selectOption("zeroDonations");

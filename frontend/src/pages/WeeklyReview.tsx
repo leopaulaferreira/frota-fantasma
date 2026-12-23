@@ -39,7 +39,6 @@ const criterionGroups = [
     options: [
       ["recovered", "Voltou à meta"],
       ["twoBelow", "Duas guerras abaixo da meta"],
-      ["twoEligible", "Duas encerradas · vínculo elegível"],
       ["two", "Duas guerras com zero ataques"],
     ],
   },
@@ -80,7 +79,7 @@ type ReviewColumn = keyof typeof columnLabels;
 function reviewColumns(criterion: string): ReviewColumn[] {
   switch (criterion) {
     case "recovered": return ["name","older","previous","decision"];
-    case "two": case "twoBelow": case "twoEligible": return ["name","older","previous","eligibility","decision"];
+    case "two": case "twoBelow": return ["name","older","previous","eligibility","decision"];
     case "points": case "zero": case "closedLive": return ["name","previous","points","decks","decision"];
     case "decks": return ["name","decks","points","decision"];
     case "zeroDonations": return ["name","olderDonations","donations","decision"];
@@ -102,6 +101,7 @@ function PrivateWeeklyReview() {
   const [justified, setJustified] = useState(false);
   const [progress, setProgress] = useState("");
   const [criterion, setCriterion] = useState(() => params.get("criterio") === "zeroDonations" ? "zeroDonations" : "");
+  const [requireEligible, setRequireEligible] = useState(false);
   const [donationTarget, setDonationTarget] = useState("");
   const [offlineTarget, setOfflineTarget] = useState("5");
   const [notice, setNotice] = useState("");
@@ -125,9 +125,7 @@ function PrivateWeeklyReview() {
       case "recovered":
         return !!r && backOnTarget(p, r.pointsTarget);
       case "twoBelow":
-        return twoClosedBelow(p, r?.pointsTarget ?? 1600);
-      case "twoEligible":
-        return !!p.participation?.twoBelow;
+        return twoClosedBelow(p, r?.pointsTarget ?? 1600) && (!requireEligible || !!p.participation?.twoBelow);
       case "closedLive":
         return !!r && closedAndLiveBelow(p, r);
       case "zeroDonations":
@@ -184,6 +182,7 @@ function PrivateWeeklyReview() {
     ) || [];
   function changeCriterion(value: string) {
     setCriterion(value);
+    setRequireEligible(false);
     setSort("priority");
     setDescending(false);
   }
@@ -192,6 +191,7 @@ function PrivateWeeklyReview() {
     {key:"progress", label:progress === "pending" ? "Pendentes" : progress === "done" ? "Avaliados" : "", clear:()=>setProgress("")},
     {key:"group", label:participationGroups[filter as keyof typeof participationGroups], clear:()=>setFilter("")},
     {key:"criterion", label:criterionGroups.flatMap(g=>g.options).find(([key])=>key===criterion)?.[1], clear:()=>changeCriterion("")},
+    {key:"eligible", label:requireEligible ? "Vínculo comprovado nas duas" : "", clear:()=>setRequireEligible(false)},
     {key:"notes", label:justified ? "Com justificativa vigente" : "", clear:()=>setJustified(false)},
   ].filter(item=>item.label);
   const columns = reviewColumns(criterion);
@@ -429,6 +429,10 @@ function PrivateWeeklyReview() {
                   </optgroup>)}
                 </select>
               </label>
+              {criterion === "twoBelow" && <label className="check">
+                <input type="checkbox" checked={requireEligible} onChange={e => setRequireEligible(e.target.checked)} />
+                Exigir vínculo comprovado nas duas
+              </label>}
               {criterion === "offline" && (
                 <label>
                   Limite de dias offline
@@ -514,10 +518,7 @@ function PrivateWeeklyReview() {
               <p className="muted">
                 Filtro das duas últimas guerras oficiais disponíveis no recorte.
                 Resultados registrados não confirmam disponibilidade integral de
-                ataques. O filtro “Duas guerras abaixo da meta” inclui
-                pontuações oficiais conhecidas mesmo com vínculo pendente;
-                “vínculo elegível” mantém a avaliação conservadora. Ausência de
-                registro nunca vira zero.
+                ataques. Ausência de registro nunca vira zero.
               </p>
             )}
             {criterion === "closedLive" && (
