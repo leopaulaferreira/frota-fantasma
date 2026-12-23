@@ -159,6 +159,8 @@ function WeekMatrix({
   start: string;
 }) {
   const [onlyRepeated, setOnlyRepeated] = useState(false);
+  const [onlyBelowGoal, setOnlyBelowGoal] = useState(false);
+  const filterClosing = closing != null && onlyBelowGoal;
   const rows = new Map<string, { name: string; cells: Map<number, DeckRow> }>();
   const observedPeriods = periods.filter(
     (period) =>
@@ -192,6 +194,9 @@ function WeekMatrix({
     .filter(
       ({ counts }) => !onlyRepeated || counts.started + counts.waiting >= 2,
     )
+    .filter(({ score }) => !filterClosing ||
+      (score?.decks != null && score.decks < 16) ||
+      (score?.medals != null && score.medals < 1600))
     .sort((a, b) => a.row.name.localeCompare(b.row.name, "pt-BR"));
   const columns = periods.map((period) => {
     const day = days.get(period);
@@ -225,10 +230,14 @@ function WeekMatrix({
             />
             Uso parcial ou zero decks em 2 ou mais dias
           </label>
-          {onlyRepeated && (
+          <label className="check">
+            <input type="checkbox" checked={filterClosing} disabled={closing == null}
+              onChange={e => setOnlyBelowGoal(e.target.checked)} />
+            Menos de 16 decks ou de 1.600 medalhas no fechamento oficial
+          </label>
+          {(onlyRepeated || filterClosing) && (
             <p role="status" className="muted">
-              {visibleRows.length} de {rows.size} membros · apenas dias com
-              leitura de 0 a 3 decks.
+              {visibleRows.length} de {rows.size} membros nesta seleção.
             </p>
           )}
           {visibleRows.length ? (
@@ -328,8 +337,9 @@ function WeekMatrix({
             </div>
           ) : (
             <Empty>
-              Nenhum membro com uso parcial ou zero em dois dias de batalha
-              desta semana.
+              {filterClosing
+                ? "Nenhum membro nesta seleção com resultado oficial abaixo das metas."
+                : "Nenhum membro com uso parcial ou zero em dois dias de batalha desta semana."}
             </Empty>
           )}
         </>

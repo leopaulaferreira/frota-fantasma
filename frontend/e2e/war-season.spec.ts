@@ -7,6 +7,11 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
     start: "2026-12-07", latestPeriod: 10,
     closings: {0: [
       {tag:"#A", name:"Primeiro membro", decks:16, medals:1850},
+      {tag:"#L", name:"No limite", decks:16, medals:1600},
+      {tag:"#M", name:"Abaixo em medalhas", decks:16, medals:1599},
+      {tag:"#P", name:"Abaixo em decks", decks:15, medals:1800},
+      {tag:"#I", name:"Leitura incompleta", decks:null, medals:1600},
+      {tag:"#J", name:"Parcial confirmado", decks:14, medals:null},
       {tag:"#X", name:"Só no resultado oficial", decks:0, medals:0},
     ]},
     days: [
@@ -33,6 +38,8 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   const summary = page.getByText("Resumo semanal por membro");
   await summary.click();
   const current = page.locator(".season-matrix").getByRole("row", {name:/Novo membro/});
+  const official = page.getByRole("checkbox", {name:/no fechamento oficial/});
+  await expect(official).toBeDisabled();
   await expect(current).toContainText("Aguardando resultado");
   await expect(current).toContainText("2/4 até 15h20");
   await expect(current.locator(".season-cell-points")).toHaveText("350 pts");
@@ -62,8 +69,15 @@ test("abre no período da API e mantém elenco e leituras da semana selecionada"
   await expect(counts).toContainText("1 com zero");
   await expect(counts).toContainText("2 sem leitura");
   await expect(matrix).not.toContainText("Novo membro");
+  await expect(official).not.toBeChecked();
+  await official.check();
+  await expect(matrix.locator("tbody th")).toHaveText([
+    "Abaixo em decks", "Abaixo em medalhas", "Parcial confirmado", "Só no resultado oficial",
+  ]);
   const filter = page.getByRole("checkbox", {name: "Uso parcial ou zero decks em 2 ou mais dias"});
   await filter.check();
+  await expect(page.getByText("Nenhum membro nesta seleção com resultado oficial abaixo das metas.")).toBeVisible();
+  await official.uncheck();
   await expect(matrix.locator("tbody tr")).toHaveCount(1);
   await expect(matrix.locator("tbody tr")).toContainText("Membro recorrente");
   await expect(matrix.locator("tbody tr")).toContainText("2 sem leitura");
