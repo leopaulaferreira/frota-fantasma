@@ -1,0 +1,15 @@
+package com.frotafantasma.analytics.recommendation;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/immortal-season")
+public class ImmortalSeasonController {
+    private final ImmortalSeasonService seasons;
+    public ImmortalSeasonController(ImmortalSeasonService seasons) { this.seasons=seasons; }
+
+    @GetMapping
+    public ImmortalSeasonService.Overview current(@RequestParam(required=false) Integer section) {
+        return seasons.current(section);
+    }
+}
