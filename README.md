@@ -51,7 +51,7 @@ No **Resumo da semana**, a média de pontos abre a lista de membros ordenada por
 
 ### Premiações
 
-Cada cartão identifica o membro e a evidência que decidiu a semana. **Mestre da Guerra** destaca a pontuação da guerra, **Guardião da Frota** usa o maior contador de doações observado antes do reset e **Alma Imortal** reconhece a consistência pela média de pontos. Os três títulos tradicionais são distribuídos entre membros distintos.
+**Mestre da Guerra** destaca os pontos na guerra e **Guardião da Frota** usa o maior contador semanal de doações observado antes do reset. **Alma Imortal** acompanha a classificação da temporada a cada guerra encerrada. O título e o pódio são publicados após o resultado oficial do Coliseu. O vencedor também pode receber um prêmio semanal.
 
 O **Fantasma Lendário** tem apuração independente e experimental. Neste exemplo, **Almirante** fechou com **11.200 troféus**, superou o recorde anterior de **11.000** em **200**, fez **2.600 medalhas** e usou os **16 decks**.
 

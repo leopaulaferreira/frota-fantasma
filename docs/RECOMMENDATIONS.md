@@ -109,9 +109,13 @@ Para cada parcela, `contribuição = peso × min(1, max(0, valor / meta))`:
 - Score desabilitado: total nulo e `UNAVAILABLE`, com motivo de configuração.
 - Percentual de decks é referência de desempenho, não disponibilidade individual. `deckUtilizationPercent` continua indisponível quando a fonte não sustenta seu cálculo.
 
-## Alma Imortal com participação parcial
+## Alma Imortal por temporada
 
-`immortalAllowPartial=false` mantém a exigência de guerras completas no padrão. Quando explicitamente habilitado, admite guerras com uso positivo de decks, respeitando a amostra mínima e excluindo zeros e valores desconhecidos. A ordenação continua priorizando completas, total de decks, média, doações e tag. A razão do título registra a opção usada. A elegibilidade individual para usar decks não é inferida.
+O card em Premiações abre a classificação acumulada até cada guerra oficial. As seções da mesma temporada são identificadas por `season_id` e `section_index`. A amostra usa o elenco oficial observado antes da publicação da guerra, exige pontos e decks conhecidos em cada seção e exclui participação explicitamente zerada. A versão ativa define o mínimo de guerras completas e se o uso positivo parcial é admitido. Antes de atingir o mínimo, a parcial usa as guerras já publicadas.
+
+A ordem é guerras com 16 decks, total de decks, média de pontos e doações. O desempate soma um pico de doações por ciclo semanal observado, com a mesma detecção de reset usada pelo Guardião. Se os candidatos empatados que disputam o pódio tiverem semanas de doações sem leitura, a publicação fica pendente. Na igualdade de todos os indicadores, a tag ordena os membros.
+
+O resultado exige um registro oficial do Coliseu e o histórico completo da temporada. A corrida identifica o Coliseu da mesma seção. Quando falta essa leitura, a seção zero oficial da temporada seguinte também confirma o encerramento se vier uma semana depois. A rotina retoma na inicialização e a cada 15 minutos com a automação habilitada. A migração V14 preserva os títulos semanais já publicados e inicia o novo histórico para fechamentos posteriores à ativação. O pódio congelado exibe até três elegíveis; somente o primeiro recebe o título.
 
 ## Premiações semanais definitivas
 
@@ -131,7 +135,7 @@ O fechamento é local, não encerra uma guerra na Supercell: as guerras usadas p
 
 `GET /api/recommendations/awards/{week}` consulta o lote definitivo, com `evaluationId`, `finalizedAt`, fuso, vencedores e evidências. Os destaques de `/api/analytics` continuam sendo simulações provisórias e podem mudar; para títulos concedidos, use este endpoint.
 
-A ordem Mestre da Guerra → Guardião → Alma e os desempates da Fase 3 são preservados. Uma semana tem somente um lote definitivo; um jogador tem no máximo um título nessa semana. Repetir a formalização da mesma avaliação retorna o lote existente. Formalizar outra avaliação da mesma semana retorna 409. Não existe operação de sobrescrita ou exclusão de premiações nesta fase.
+Mestre da Guerra e Guardião continuam exclusivos entre si no lote semanal. O título sazonal é independente e pode ser acumulado. Repetir a formalização da mesma avaliação retorna o lote existente. Formalizar outra avaliação da mesma semana retorna 409. Não existe operação de sobrescrita ou exclusão de premiações nesta fase.
 
 ## Integridade e testes
 
