@@ -94,6 +94,7 @@ function PrivateWeeklyReview() {
   const [params] = useSearchParams();
   const [week, setWeek] = useState(() => mondayOf(params.get("week") || ""));
   const [filter, setFilter] = useState("");
+  const [warCount, setWarCount] = useState(4);
   const [expanded, setExpanded] = useState<string | null>(() => params.get("membro"));
   const [sort, setSort] = useState("priority");
   const [descending, setDescending] = useState(false);
@@ -628,6 +629,8 @@ function PrivateWeeklyReview() {
                               player={p}
                               position={i + 1}
                               report={r}
+                              warCount={warCount}
+                              onWarCountChange={setWarCount}
                               notes={activeNotes(p.tag)}
                               notesAvailable={!!notes.data}
                               decisions={history(p.tag)}
@@ -697,6 +700,8 @@ function ReviewEvidence({column,member:p,decksOnly,decision}:{
 function ReviewMember({
   player: p,
   position,
+  warCount,
+  onWarCountChange,
   report,
   notes,
   notesAvailable,
@@ -706,6 +711,8 @@ function ReviewMember({
 }: {
   player: WeeklyReviewMember;
   position: number;
+  warCount: number;
+  onWarCountChange: (count: number) => void;
   report: WeeklyReviewReport;
   notes: LeaderNote[];
   notesAvailable: boolean;
@@ -713,6 +720,11 @@ function ReviewMember({
   decisionsAvailable: boolean;
   onSaved: (message: string) => void;
 }) {
+  const wars = p.participation?.wars.slice(0, warCount) ?? [];
+  const pointsRead = wars.filter(war => war.points !== null);
+  const decksRead = wars.filter(war => war.decks !== null);
+  const pointsOnTarget = wars.filter(war => war.points !== null && war.points >= report.pointsTarget).length;
+  const fullDecks = wars.filter(war => war.decks === 16).length;
   const justifications = notes.filter((n) => n.kind === "JUSTIFICATION");
   const reasons = [
     p.belowPoints ? "Abaixo de 1.600 pontos" : "",
@@ -837,41 +849,57 @@ function ReviewMember({
               ))}
             </ul>
             <p>
-              Média: {format(p.participation.averageFour)} ·{" "}
+              Média para a revisão: {format(p.participation.averageFour)} ·{" "}
               {p.participation.warsConsidered}/4 guerras com pontos ·{" "}
               {p.participation.belowTarget} abaixo de 1.600 ·{" "}
               {p.participation.consecutiveZeroAttacks} seguidas sem ataques.{" "}
               {p.participation.trend}.
             </p>
-            <h3>Histórico oficial disponível até o recorte</h3>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Publicação</th>
-                    <th>Pontos</th>
-                    <th>Decks</th>
-                    <th>Contexto</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.participation.wars.map((w) => (
-                    <tr key={w.id}>
-                      <td>
-                        {date(w.publishedAt)}
-                        <small>Oficial</small>
-                      </td>
-                      <td>{format(w.points)}</td>
-                      <td>{format(w.decks)}</td>
-                      <td>
-                        {w.reason}
-                        <small>Capturado: {saoPauloTime(w.capturedAt)}</small>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="toolbar">
+              <h3>Histórico oficial disponível até o recorte</h3>
+              <div className="ladder-period-options" role="group" aria-label="Guerras encerradas no histórico">
+                {[2, 4, 6].map(count => (
+                  <button key={count} type="button" aria-pressed={warCount === count}
+                    onClick={() => onWarCountChange(count)}>{count} guerras</button>
+                ))}
+              </div>
             </div>
+            {wars.length > 0 ? <>
+              <p aria-live="polite">
+                {pointsRead.length ? `Meta de ${format(report.pointsTarget)} pontos em ${pointsOnTarget} de ${pointsRead.length} com leitura` : "Pontos sem leitura"}
+                {" · "}
+                {decksRead.length ? `16 decks em ${fullDecks} de ${decksRead.length} com leitura` : "Decks sem leitura"}.
+                {wars.length < warCount && ` Histórico disponível: ${wars.length} de ${warCount} guerras.`}
+              </p>
+              <div className="table-scroll">
+                <table aria-label="Guerras encerradas do membro">
+                  <thead>
+                    <tr>
+                      <th>Publicação</th>
+                      <th>Pontos</th>
+                      <th>Decks</th>
+                      <th>Contexto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {wars.map((w) => (
+                      <tr key={w.id}>
+                        <td>
+                          {date(w.publishedAt)}
+                          <small>Oficial</small>
+                        </td>
+                        <td>{w.points === null ? "Sem leitura" : format(w.points)}</td>
+                        <td>{w.decks === null ? "Sem leitura" : format(w.decks)}</td>
+                        <td>
+                          {w.reason}
+                          <small>Capturado: {saoPauloTime(w.capturedAt)}</small>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </> : <p>Sem guerras oficiais disponíveis até este recorte.</p>}
             <h3>Histórico de doações</h3>
             <p>
               Quatro semanas completas: {format(p.participation.totalFourWeeks)}{" "}
