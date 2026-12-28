@@ -1,3 +1,4 @@
+import { ImmortalHistoryCard, type ImmortalHistoryEntry } from "../components/ImmortalSeason";
 import { MemberWarChart } from "../components/MemberWarChart";
 import { MemberNavigation } from "../components/MemberNavigation";
 import { PlayerReview } from "../components/PlayerReview";
@@ -418,13 +419,14 @@ export function PlayerProfile() {
             )}
             {tab === "Doações" && <Donations player={p} />}
             {tab === "Premiações" && (
-              <Paged<Award>
+              <Paged<Award | ImmortalHistoryEntry>
                 path={"/recommendations/players/" + tagPath(tag) + "/awards"}
                 empty="Nenhuma premiação formalizada para este membro."
                 render={(items) => (
                   <div className="timeline">
-                    {items.map((a) => (
-                      <article key={a.week + a.title}>
+                    {items.map((a) => a.evaluationId === null
+                      ? <ImmortalHistoryCard key={"season"+a.evidence.season} entry={a} />
+                      : <article key={a.week + a.title}>
                         <small>Semana de {date(a.week)}</small>
                         <h3>{title(a.title)}</h3>
                         <MetricView
@@ -435,7 +437,7 @@ export function PlayerProfile() {
                           Abrir avaliação original
                         </Link>
                       </article>
-                    ))}
+                    )}
                   </div>
                 )}
               />

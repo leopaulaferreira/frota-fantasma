@@ -1,3 +1,4 @@
+import { ImmortalCard } from "../components/ImmortalSeason";
 import { LegendaryHighlight } from "../components/LegendaryAward";
 import "../overview.css";
 import { CollectionFreshness } from "../components/CollectionFreshness";
@@ -49,11 +50,11 @@ export function Overview() {
             </details>}
             <WeeklyEvolution report={r} />
             <div className="section-head">
-              <h2>Premiações da semana</h2>
+              <h2>Premiações do clã</h2>
               <Link to="/premiacoes">Histórico de títulos →</Link>
             </div>
             <div className="awards awards-four">
-              {r.highlights.map((h) => (
+              {r.highlights.filter(h => h.title !== "ALMA_IMORTAL").map((h) => (
                 <AwardCard
                   key={h.title}
                   highlight={h}
@@ -61,6 +62,7 @@ export function Overview() {
                   week={r.week}
                 />
               ))}
+              <ImmortalCard />
               <LegendaryHighlight />
             </div>
             <details className="panel">

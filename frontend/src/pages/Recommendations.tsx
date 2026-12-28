@@ -1,3 +1,4 @@
+import { ImmortalCard, ImmortalHistoryCard, type ImmortalHistoryEntry } from "../components/ImmortalSeason";
 import { useRecommendationFilters } from "../lib/recommendationFilters";
 import { twoClosedBelow, type WeeklyReviewReport } from "../lib/weeklyReview";
 import { mondayOf } from "../lib/weeks";
@@ -406,9 +407,9 @@ export function Awards() {
   return (
     <>
       <Heading eyebrow="RECONHECIMENTO" title="Premiações" />
-      <h2>Premiações da semana</h2>
+      <h2>Premiações do clã</h2>
       <LegendaryAward highlights={<QueryState query={q}>
-          {q.data?.highlights.map((h) => (
+          {q.data?.highlights.filter(h => h.title !== "ALMA_IMORTAL").map((h) => (
             <AwardCard
               key={h.title}
               highlight={h}
@@ -416,6 +417,7 @@ export function Awards() {
               week={q.data.week}
             />
           ))}
+          <ImmortalCard />
         </QueryState>} />
       <div className="callout">
         <Link to="/recomendacoes?tipo=candidatos">
@@ -465,14 +467,15 @@ export function Awards() {
         {recipients.isError && <button onClick={() => recipients.refetch()}>Recarregar membros</button>}
         {(historyTitle || historyTag) && <button onClick={() => { setHistoryTitle(""); setHistoryTag(""); }}>Limpar filtros</button>}
       </div>
-      <Paged<Award | LegendaryHistoryEntry>
+      <Paged<Award | LegendaryHistoryEntry | ImmortalHistoryEntry>
         path={"/recommendations/awards/history" + (params.size ? "?" + params.toString() : "")}
         empty="Nenhuma premiação encontrada nesta seleção."
         refetchInterval={60000}
         render={(items) => (
           <div className="timeline">
             {items.map((a) => a.evaluationId === null
-              ? <LegendaryHistoryCard key={a.week + a.title} entry={a} />
+              ? a.title === "ALMA_IMORTAL" ? <ImmortalHistoryCard key={"season"+a.evidence.season} entry={a} />
+                : <LegendaryHistoryCard key={a.week + a.title} entry={a} />
               : <article key={a.week + a.title}>
                 <small>
                   Semana de {date(a.week)} · formalizado em{" "}

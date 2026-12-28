@@ -74,6 +74,7 @@ test.beforeEach(async ({ page }) => {
         route.request().method() === "POST" ? evaluation : paged([evaluation]);
     else if (path === "/api/recommendations/evaluations/eval-1")
       result = evaluation;
+    else if (path === "/api/immortal-season") result = {sections: [], selected: null};
     else if (path === "/api/recommendations/awards/recipients") result = [];
     else if (path === "/api/recommendations/awards/history" || path.endsWith("/awards")) result = paged([award]);
     else if (
@@ -555,8 +556,8 @@ test("mural mostra fechamento automático e títulos publicados", async ({ page 
   await page.goto("/premiacoes");
   await expect(page.getByText(/Fechamento automático: Segunda-feira às 06h/)).toBeVisible();
   await expect(page.getByText(/Premiações publicadas para o fechamento/)).toBeVisible();
-  const final = page.getByRole("heading", { name: "Títulos tradicionais formalizados" });
-  const projection = page.getByRole("heading", { name: "Premiações da semana" });
+  const final = page.getByRole("heading", { name: "Histórico de premiações" });
+  const projection = page.getByRole("heading", { name: "Premiações do clã" });
   await expect(final).toBeVisible();
   expect((await projection.boundingBox())!.y).toBeLessThan((await final.boundingBox())!.y);
   await expect(page.getByRole("link", { name: "Avaliação original →" })).toBeVisible();
@@ -1144,4 +1145,27 @@ test("histórico do membro permite explorar pontos e decks por temporada", async
   await expect(chart.locator("figcaption")).toContainText("16 decks usados");
   await expect(chart.getByRole("link", {name:"Ver guerra"})).toHaveAttribute("href","/guerras/6");
   await expect(chart.getByText("Temp. 137", {exact:true})).toBeVisible();
+});
+
+test("Alma Imortal mostra o pódio da temporada e a parcial de cada semana", async ({page}) => {
+  const ranking = ["Ana", "Bia", "Cris", "Dani"].map((name, i) => ({
+    tag: "#P"+i, name, complete: 4, decks: 64, average: 2500, donations: 620-i*100, donationWeeks: 4,
+  }));
+  await page.route("**/api/immortal-season*", route => {
+    const past = new URL(route.request().url()).searchParams.get("section") === "1";
+    return route.fulfill({json: {sections: [3,2,1,0], selected: {
+      season: 139, section: past ? 1 : 3, wars: past ? 2 : 4, status: past ? "PARTIAL" : "FINAL",
+      published: "2026-12-28T09:40:00Z", ranking,
+    }}});
+  });
+  await page.goto("/premiacoes");
+  await page.getByRole("link", {name: "Consultar classificação do Alma Imortal"}).click();
+  const podium = page.getByRole("table", {name: "Pódio do Alma Imortal"});
+  await expect(podium.locator("tbody tr")).toHaveCount(3);
+  await expect(podium.locator("tbody tr").nth(1)).toContainText("520");
+  await expect(podium.locator("tbody tr").nth(2)).toContainText("2.500");
+  await page.getByLabel("Classificação até a semana").selectOption("1");
+  await expect(page.getByText("Classificação parcial", {exact: true})).toBeVisible();
+  await expect(podium).toHaveCount(0);
+  await expect(page.getByRole("table", {name: "Classificação do Alma Imortal"}).locator("tbody tr")).toHaveCount(4);
 });
