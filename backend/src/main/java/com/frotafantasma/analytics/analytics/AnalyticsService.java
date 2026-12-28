@@ -51,7 +51,7 @@ public class AnalyticsService {
     public AnalyticsDtos.Report closingReport(LocalDate week, RuleVersion version) {
         var report = calculate(week, version);
         var clan = clans.findByTag(api.clanTag()).orElseThrow();
-        return new AnalyticsEngine(version.settings().analytics(), version.settings().immortalAllowPartial())
+        return new AnalyticsEngine(version.settings().analytics())
                 .closingAwards(report, history.wars(clan.getId()));
     }
 
@@ -75,7 +75,7 @@ public class AnalyticsService {
         eventData.forEach(e -> playerIds.add(e.getPlayerId()));
         List<Player> playerData = players.findAllById(playerIds);
         var clanData = clanSnapshots.findByClanIdOrderByCapturedAtDescIdDesc(clan.getId(), org.springframework.data.domain.Pageable.unpaged()).getContent();
-        return enrich(new AnalyticsEngine(rules, version.settings().immortalAllowPartial()).analyze(new AnalyticsEngine.Data(playerData, warData, participantData, snapshotData, eventData, clanData), now, week), version);
+        return enrich(new AnalyticsEngine(rules).analyze(new AnalyticsEngine.Data(playerData, warData, participantData, snapshotData, eventData, clanData), now, week), version);
     }
     private AnalyticsDtos.Report enrich(AnalyticsDtos.Report report, RuleVersion version) {
         Instant end = report.week().plusWeeks(1).atStartOfDay(report.rules().timezone()).toInstant();

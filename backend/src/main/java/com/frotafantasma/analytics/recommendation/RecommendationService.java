@@ -73,6 +73,7 @@ public class RecommendationService {
         var awards=new ArrayList<FinalAward>();
         Set<String> players=new HashSet<>();
         for (var h:evaluation.report().path("highlights")) {
+            if ("ALMA_IMORTAL".equals(h.path("title").asText())) continue; // Legacy evaluation.
             if (h.path("playerTag").isNull() || h.path("playerTag").isMissingNode()) continue;
             if (h.path("result").path("value").isNull() || h.path("result").path("insufficientSample").asBoolean())
                 throw conflict("Há um título com amostra insuficiente; gere uma avaliação com evidências suficientes.");

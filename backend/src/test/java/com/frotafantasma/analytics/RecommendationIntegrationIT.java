@@ -43,6 +43,7 @@ class RecommendationIntegrationIT {
     @DynamicPropertySource static void properties(DynamicPropertyRegistry p) {
         p.add("spring.datasource.url",DB::getJdbcUrl); p.add("spring.datasource.username",DB::getUsername); p.add("spring.datasource.password",DB::getPassword);
     }
+    @Autowired com.frotafantasma.analytics.recommendation.ImmortalSeasonService seasons;
     @Autowired RecommendationService service;
     @Autowired AutomaticAwardsService automatic;
     @Autowired RecommendationRulesService rules;
@@ -130,23 +131,60 @@ class RecommendationIntegrationIT {
         assertThat(p.path("elderCandidate").path("reason").asText()).contains("Candidatura bloqueada");
         assertThat(p.path("metrics").path("recentAlerts").path("value").asInt()).isEqualTo(1);
     }
+    @Test void temporadaEsperaColiseuCongelaPodioEPermiteAcumularComTituloSemanal() throws Exception {
+        sql.update("update immortal_rollout set enabled_at='2026-09-01'");
+        var partial=seasons.current(null).selected();
+        assertThat(partial.status()).isEqualTo("PARTIAL");
+        assertThat(partial.ranking()).hasSize(3);
+        var weekly=service.finalizeAwards(service.evaluate(new EvaluateRequest(WEEK,"season-week")).id());
+        assertThat(weekly.awards()).extracting(FinalAward::playerTag).contains(partial.ranking().getFirst().tag());
+        seasons.publishPending();
+        assertThat(sql.queryForObject("select count(*) from immortal_season_award",Integer.class)).isZero();
+
+        // A capture of the next section cannot finalize section 3.
+        sql.update("""
+                insert into river_race_snapshot(clan_id,run_id,section_index,period_index,period_type,captured_at,payload)
+                select id,(select id from collection_run limit 1),4,31,'colosseum','2026-10-16T12:00Z','{}'
+                from clan where tag='#RQJGC9GV'
+                """);
+        seasons.publishPending();
+        assertThat(seasons.current(null).selected().status()).isEqualTo("AWAITING_COLOSSEUM_RESULT");
+        var finalWar=json.readValue("""
+                {"seasonId":137,"sectionIndex":4,"createdDate":"20261019T094000.000Z","standings":[{"rank":1,
+                "clan":{"tag":"#RQJGC9GV","participants":[{"tag":"#P01","name":"A","fame":3200,"decksUsed":16},
+                {"tag":"#P02","name":"B","fame":3100,"decksUsed":16},{"tag":"#P03","name":"C","fame":2800,"decksUsed":16}]}}]}
+                """,RiverLogEntryDto.class);
+        store.saveWarLog("#RQJGC9GV",List.of(finalWar),NOW);
+        seasons.publishPending();
+        seasons.publishPending();
+        var result=seasons.current(null).selected();
+        assertThat(result.status()).isEqualTo("FINAL");
+        assertThat(result.wars()).isEqualTo(5);
+        assertThat(result.ranking()).extracting(m->m.tag()).containsExactly("#P01","#P02","#P03");
+        assertThat(result.ranking().get(1).average()).isEqualTo(3020.0);
+        assertThat(result.ranking().getFirst().donations()).isPositive();
+        assertThat(seasons.current(3).selected().status()).isEqualTo("PARTIAL");
+        assertThat(service.awardHistory(0,10,"ALMA_IMORTAL",null).totalElements()).isEqualTo(1);
+        assertThat(service.receivedAwards("#P01",0,10).items()).hasSize(2);
+    }
+
     @Test void premiaSemanaEncerradaUmaVezSemDoisTitulosPorJogador() throws Exception {
         var e=service.evaluate(new EvaluateRequest(WEEK,"awards"));
         var batch=service.finalizeAwards(e.id());
-        assertThat(batch.awards()).hasSize(3).extracting(FinalAward::playerTag).doesNotHaveDuplicates();
+        assertThat(batch.awards()).hasSize(2).extracting(FinalAward::playerTag).doesNotHaveDuplicates();
         assertThat(service.finalizeAwards(e.id())).isEqualTo(batch);
         var other=service.evaluate(new EvaluateRequest(WEEK,"other"));
         mvc.perform(post("/api/recommendations/evaluations/{id}/finalize-awards",other.id())).andExpect(status().isConflict());
         change(4000,true);
         assertThat(service.awards(WEEK)).isEqualTo(batch);
-        mvc.perform(get("/api/recommendations/awards/2026-10-12")).andExpect(status().isOk()).andExpect(jsonPath("$.awards.length()").value(3));
+        mvc.perform(get("/api/recommendations/awards/2026-10-12")).andExpect(status().isOk()).andExpect(jsonPath("$.awards.length()").value(2));
         assertThatThrownBy(()->sql.update("delete from weekly_award where clan_tag='#RQJGC9GV'" )).isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
     @Test void consultaTitulosPaginadosPorMembroPreservaEvidencias() throws Exception {
         var evaluation=service.evaluate(new EvaluateRequest(WEEK,"received"));
         var batch=service.finalizeAwards(evaluation.id());
         mvc.perform(get("/api/recommendations/awards?size=1&page=0"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].week").value("2026-10-12"));
         var winner=batch.awards().getFirst();
@@ -159,7 +197,7 @@ class RecommendationIntegrationIT {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/api/recommendations/awards?size=101")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/recommendations/awards?page=3")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalElements").value(3));
+                .andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalElements").value(2));
         assertThat(service.receivedAwards(winner.playerTag(),0,20).items().getFirst().evidence()).isEqualTo(winner.evidence());
     }
 
@@ -191,7 +229,7 @@ class RecommendationIntegrationIT {
             assertThat(c.get(20,TimeUnit.SECONDS)).isEqualTo(d.get(20,TimeUnit.SECONDS));
         }
         assertThat(sql.queryForObject("select count(*) from recommendation_evaluation",Integer.class)).isEqualTo(1);
-        assertThat(sql.queryForObject("select count(*) from weekly_award",Integer.class)).isEqualTo(3);
+        assertThat(sql.queryForObject("select count(*) from weekly_award",Integer.class)).isEqualTo(2);
     }
     @Test void automaticClosingWaitsForOfficialWarAndPublishesExactlyOnce() throws Exception {
         members(Instant.parse("2026-10-18T22:00:00Z"),800);
@@ -209,8 +247,8 @@ class RecommendationIntegrationIT {
             var batch=a.get(20,TimeUnit.SECONDS);
             assertThat(b.get(20,TimeUnit.SECONDS)).isEqualTo(batch);
             assertThat(batch.week()).isEqualTo(LocalDate.parse("2026-10-19"));
-            assertThat(batch.awards()).hasSize(3);
-            assertThat(batch.awards().stream().map(FinalAward::playerTag).distinct().count()).isEqualTo(3);
+            assertThat(batch.awards()).hasSize(2);
+            assertThat(batch.awards().stream().map(FinalAward::playerTag).distinct().count()).isEqualTo(2);
             var captain=batch.awards().stream().filter(h->h.title().equals("CAPITAO_DA_GUERRA")).findFirst().orElseThrow();
             assertThat(captain.evidence().path("result").path("value").asInt()).isEqualTo(3300);
             var guardian=batch.awards().stream().filter(h->h.title().equals("GUARDIAO_DA_FROTA")).findFirst().orElseThrow();

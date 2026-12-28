@@ -22,9 +22,7 @@ public final class AnalyticsEngine {
     }
     private record WarRanking(Map<Long, Integer> positions, List<String> evidence) {}
     private final AnalyticsProperties rules;
-    private final boolean immortalAllowPartial;
-    public AnalyticsEngine(AnalyticsProperties rules) { this(rules, false); }
-    public AnalyticsEngine(AnalyticsProperties rules, boolean immortalAllowPartial) { this.rules = rules; this.immortalAllowPartial = immortalAllowPartial; }
+    public AnalyticsEngine(AnalyticsProperties rules) { this.rules = rules; }
 
     public Report analyze(Data data, Instant now, LocalDate week) {
         Instant end = week.plusWeeks(1).atStartOfDay(rules.timezone()).toInstant();
@@ -356,18 +354,6 @@ public final class AnalyticsEngine {
                 .sorted(Comparator.<PlayerStats>comparingDouble(p -> number(p, "guardianDonations", 0)).reversed().thenComparing(PlayerStats::tag)).toList();
         award(awards, assigned, "GUARDIAO_DA_FROTA", guardians, period, p -> p.metrics().get("guardianDonations"),
                 p -> "Maior contador oficial coletado na semana encerrada, antes do reset; não é soma de diferenças. Lacunas podem ocultar um pico maior.");
-        var immortals = current.stream().filter(p -> number(p, "analyzedWars", 0) >= rules.immortalMinimumWars()
-                        && (immortalAllowPartial ? p.wars().stream().limit(4).filter(w -> w.decksUsed().value()!=null && w.decksUsed().value()>0).count() >= rules.immortalMinimumWars()
-                            : number(p, "completeStandardWars", 0) >= rules.immortalMinimumWars())
-                        && p.wars().stream().limit(4).allMatch(w -> w.points().value() != null && w.decksUsed().value() != null)
-                        && number(p, "zeroParticipationWars", 0) == 0)
-                .sorted(Comparator.<PlayerStats>comparingDouble(p -> number(p, "completeStandardWars", 0)).reversed()
-                        .thenComparing(Comparator.<PlayerStats>comparingDouble(p -> number(p, "recentDecks", 0)).reversed())
-                        .thenComparing(Comparator.<PlayerStats>comparingDouble(p -> number(p, "recentAverage", 0)).reversed())
-                        .thenComparing(Comparator.<PlayerStats>comparingDouble(p -> number(p, "weeklyDonations", -1)).reversed())
-                        .thenComparing(PlayerStats::tag)).toList();
-        award(awards, assigned, "ALMA_IMORTAL", immortals, period, p -> p.metrics().get("recentAverage"),
-                p -> "Ordem: guerras com 16 decks, total de decks, média de pontos, doações observadas, tag. Exige " + rules.immortalMinimumWars() + (immortalAllowPartial ? " guerras com participação positiva; parciais habilitadas nesta versão. " : " guerras completas no padrão; ")+"desconhecidos não elegíveis. Doações ausentes não viram zero.");
         return List.copyOf(awards);
     }
 
@@ -383,14 +369,10 @@ public final class AnalyticsEngine {
             assigned.add(winner.tag());
             Metric<?> source = metric.apply(winner);
             var used = new ArrayList<>(source.dataUsed());
-            if ("ALMA_IMORTAL".equals(title)) {
-                used.addAll(winner.metrics().get("recentDecks").dataUsed());
-                used.addAll(winner.metrics().get("weeklyDonations").dataUsed());
-            }
             used.add("rankedCandidates=" + candidates.stream().map(PlayerStats::tag).toList());
             Origin origin = "CAPITAO_DA_GUERRA".equals(title) ? Origin.DERIVED : Origin.SNAPSHOT_DERIVED;
-            results.add(new Highlight(title, winner.tag(), metric(source.value(), origin, source.period(), source.warsConsidered(), "ALMA_IMORTAL".equals(title) ? source.warsConsidered() < rules.immortalMinimumWars() : source.insufficientSample(), true,
-                    used, reason.apply(winner) + " Alocação provisória exclusiva por semana: Mestre da Guerra → Guardião → Alma; empate final por tag. Candidato já premiado é pulado.")));
+            results.add(new Highlight(title, winner.tag(), metric(source.value(), origin, source.period(), source.warsConsidered(), source.insufficientSample(), true,
+                    used, reason.apply(winner) + " Alocação provisória exclusiva por semana: Mestre da Guerra → Guardião; empate final por tag. Candidato já premiado é pulado.")));
         }
     }
 

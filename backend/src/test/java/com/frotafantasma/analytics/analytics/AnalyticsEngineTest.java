@@ -84,9 +84,7 @@ class AnalyticsEngineTest {
         player(2, new int[]{3000,3000,3000,3000}, new int[]{16,16,16,16}, 200);
         var r = report();
         var captain = r.highlights().stream().filter(h -> h.title().equals("CAPITAO_DA_GUERRA")).findFirst().orElseThrow();
-        var immortal = r.highlights().stream().filter(h -> h.title().equals("ALMA_IMORTAL")).findFirst().orElseThrow();
         assertThat(captain.result().period()).isEqualTo(r.players().getFirst().wars().getFirst().points().period());
-        assertThat(immortal.result().period()).isEqualTo(r.players().get(1).metrics().get("recentAverage").period());
     }
 
     @Test void separaMetaMinimaDaMediaParaAnciao() {
@@ -224,25 +222,14 @@ class AnalyticsEngineTest {
         for (int id=1;id<=3;id++) player(id,new int[]{3200,3200,3200,3200},new int[]{16,16,16,16},200);
         for (int id=1;id<=3;id++) snapshots.add(snapshot(100+id,id,NOW.minus(Duration.ofDays(1)),200,null));
         var awards=report().highlights();
-        assertThat(awards).extracting(Highlight::playerTag).containsExactly("#P01","#P02","#P03");
+        assertThat(awards).extracting(Highlight::playerTag).containsExactly("#P01","#P02");
         assertThat(awards).extracting(Highlight::playerTag).doesNotHaveDuplicates();
         Collections.reverse(players); Collections.reverse(participants);
-        assertThat(report().highlights()).extracting(Highlight::playerTag).containsExactly("#P01","#P02","#P03");
+        assertThat(report().highlights()).extracting(Highlight::playerTag).containsExactly("#P01","#P02");
     }
 
-    @Test void almaExigeAmostraMinimaEDecksCompletos() {
-        player(1,new int[]{3200},new int[]{16},200);
-        assertThat(report().highlights().get(2).playerTag()).isNull();
-        assertThat(report().highlights().get(2).result().quality()).isEqualTo(Quality.INSUFFICIENT_DATA);
-    }
-
-    @Test void almaParcialSomenteQuandoHabilitadaExplicitamente() {
-        for (int id=1;id<=3;id++) player(id,new int[]{3000,3000,3000,3000},new int[]{15,15,15,15},200);
-        for (int id=1;id<=3;id++) snapshots.add(snapshot(100+id,id,NOW.minus(Duration.ofDays(1)),200,null));
-        assertThat(report().highlights().get(2).playerTag()).isNull();
-        var partial=new AnalyticsEngine(RULES,true).analyze(new AnalyticsEngine.Data(players,wars,participants,snapshots,events),NOW,WEEK);
-        assertThat(partial.highlights().get(2).playerTag()).isEqualTo("#P03");
-        assertThat(partial.highlights().get(2).result().reason()).contains("parciais habilitadas");
+    @Test void almaImortalNaoDisputaTituloSemanal() {
+        assertThat(report().highlights()).extracting(Highlight::title).doesNotContain("ALMA_IMORTAL");
     }
 
     @Test void vazioEHistoricoFuturoSaoDadosInsuficientes() {
