@@ -231,3 +231,35 @@ test("abre a revisão pelo filtro de doações na semana e no membro confirmados
   await expect(page.getByLabel("Buscar na revisão")).toHaveValue("#BOTH");
   await expect(page.getByRole("button", {name: /Duas regras$/})).toHaveAttribute("aria-expanded", "true");
 });
+
+test("histórico individual alterna 2, 4 e 6 guerras e mantém o período ao trocar de membro", async ({page}) => {
+  const sample = structuredClone(report);
+  const context = sample.members[0].participation!;
+  context.wars = [
+    [1600, 16], [0, null], [null, 0], [1700, 16], [900, 16], [null, null], [2200, 16],
+  ].map(([points, decks], index) => ({
+    ...context.wars[0], id: index + 1, points, decks,
+    publishedAt: new Date(Date.parse(context.wars[0].publishedAt) - index * 7 * 86400000).toISOString(),
+  }));
+  await page.route("**/api/leadership/weekly-review", route => route.fulfill({json: sample}));
+  await page.goto("/expulsoes");
+  await page.getByRole("button", {name: /^\d+\. Duas regras$/}).click();
+  const period = page.getByRole("group", {name: "Guerras encerradas no histórico"});
+  const historyRows = page.getByRole("table", {name: "Guerras encerradas do membro"}).locator("tbody tr");
+  await expect(period.getByRole("button", {name: "4 guerras"})).toHaveAttribute("aria-pressed", "true");
+  await expect(historyRows).toHaveCount(4);
+  await expect(page.getByText(/Meta de 1.600 pontos em 2 de 3 com leitura · 16 decks em 2 de 3/)).toBeVisible();
+  await period.getByRole("button", {name: "2 guerras"}).click();
+  await expect(historyRows).toHaveCount(2);
+  await expect(historyRows.last()).toContainText("Sem leitura");
+  await expect(page.getByText(/Meta de 1.600 pontos em 1 de 2 com leitura · 16 decks em 1 de 1/)).toBeVisible();
+  await period.getByRole("button", {name: "6 guerras"}).click();
+  await expect(historyRows).toHaveCount(6);
+  await expect(page.getByText(/Meta de 1.600 pontos em 2 de 4 com leitura · 16 decks em 3 de 4/)).toBeVisible();
+  await page.getByRole("button", {name: /^\d+\. Viagem avisada$/}).click();
+  await expect(period.getByRole("button", {name: "6 guerras"})).toHaveAttribute("aria-pressed", "true");
+  await expect(historyRows).toHaveCount(2);
+  await expect(page.getByText(/Histórico disponível: 2 de 6 guerras/)).toBeVisible();
+  await page.getByRole("button", {name: /^\d+\. Sem registro$/}).click();
+  await expect(page.getByText("Sem guerras oficiais disponíveis até este recorte.")).toBeVisible();
+});
