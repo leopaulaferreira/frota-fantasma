@@ -145,11 +145,6 @@ export function Wars() {
   }
   const graphWars = history.slice(0, count).flatMap(q => q.data ? [q.data] : []);
   const historyReady = official.length > 0 && official.length === Math.min(history.length, 4);
-  const comparison = useQuery({
-    queryKey: ["war-detail", v("compare")],
-    queryFn: () => api<WarDetail>("/wars/" + v("compare")),
-    enabled: /^\d+$/.test(v("compare")),
-  });
   const partial = !id;
   const base: WarPlayer[] = id
     ? selected.data?.participants || []
@@ -341,12 +336,8 @@ export function Wars() {
       />
     </label>
   );
-  const a = totals(base),
-    b = comparison.data
-      ? totals(comparison.data.participants)
-      : prior
-        ? totals(prior.participants)
-        : null;
+  const a = totals(base);
+  const previousTotals = prior ? totals(prior.participants) : null;
   return (
     <>
       <Heading title="Guerras do clã" eyebrow="RESULTADOS E PARTICIPAÇÃO" />
@@ -370,20 +361,6 @@ export function Wars() {
               <option key={w.id} value={w.id}>
                 {warLabel(w, zone)}
                 {w.source === "ROYALEAPI_IMPORT" ? " · Importação" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Comparar com
-          <select
-            value={v("compare")}
-            onChange={(e) => set("compare", e.target.value)}
-          >
-            <option value="">Guerra anterior</option>
-            {list.data?.items.map((w) => (
-              <option key={w.id} value={w.id}>
-                {warLabel(w, zone)}
               </option>
             ))}
           </select>
@@ -446,7 +423,7 @@ export function Wars() {
             },
             {
               name: "Variação da soma (%)",
-              value: a.complete && b?.complete ? percent(a.sum, b.sum) : null,
+              value: a.complete && previousTotals?.complete ? percent(a.sum, previousTotals.sum) : null,
               explanation:
                 "Diferença entre a soma selecionada e a soma de comparação, dividida pela soma de comparação, em porcentagem. Só é calculada quando todos os participantes registrados têm pontos nas duas bases e a soma de comparação é diferente de zero. Os elencos podem ser diferentes.",
             },
@@ -457,7 +434,7 @@ export function Wars() {
               context={`${partial ? "Captura parcial da corrida" : selected.data?.war.source === "ROYALEAPI_IMPORT" ? "Registro importado" : "Resultado oficial"}. Amostra: ${a.sample}/${a.total} participantes com pontos; ${a.deckSample}/${a.total} com decks. Universo: participantes registrados na guerra, antes dos filtros.`}
               comparison={
                 metric.name === "Variação da soma (%)"
-                  ? `Base selecionada: ${format(a.sum)} pontos. Comparação: ${comparison.data || prior ? warLabel((comparison.data || prior)!.war, zone) : "Sem guerra disponível"}; ${format(b?.sum)} pontos; ${b?.sample ?? 0}/${b?.total ?? 0} participantes com pontos.`
+                  ? `Base selecionada: ${format(a.sum)} pontos. Guerra anterior: ${prior ? warLabel(prior.war, zone) : "Sem guerra disponível"}; ${format(previousTotals?.sum)} pontos; ${previousTotals?.sample ?? 0}/${previousTotals?.total ?? 0} participantes com pontos.`
                   : undefined
               }
             />
@@ -468,86 +445,6 @@ export function Wars() {
           /{a.total} com decks. Soma individual não é score oficial do clã.
           Variação usa populações que podem ser diferentes.
         </p>
-        <details open={!!v("compare")}>
-          <summary>Comparação lado a lado</summary>
-          <div className="table-scroll analytics-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Indicador</th>
-                  <th>Selecionada {partial ? "(parcial)" : ""}</th>
-                  <th>
-                    Comparação{" "}
-                    {comparison.data?.war.source === "ROYALEAPI_IMPORT"
-                      ? "(importação)"
-                      : "(histórico)"}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  [
-                    "Medalhas do clã (campo fame)",
-                    id
-                      ? selected.data?.war.fame
-                      : current.data?.race.clan?.fame,
-                    (comparison.data || prior)?.war.fame,
-                  ],
-                  [
-                    "Score do clã (campo clanScore)",
-                    id
-                      ? selected.data?.war.clanScore
-                      : current.data?.race.clan?.clanScore,
-                    (comparison.data || prior)?.war.clanScore,
-                  ],
-                  ["Soma individual observada", a.sum, b?.sum],
-                  ["Média por jogador com pontos", a.average, b?.average],
-                  ["Zero ataques explícito", a.zero, b?.zero],
-                  ["Meta atingida", a.target, b?.target],
-                  ["Decks observados", a.decks, b?.decks],
-                ].map(([label, x, y]) => (
-                  <tr key={String(label)}>
-                    <th>{label}</th>
-                    <td>{format(x)}</td>
-                    <td>{format(y)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>
-            Melhoraram:{" "}
-            {base
-              .filter((p) => {
-                const old = (comparison.data || prior)?.participants.find(
-                  (x) => x.playerTag === p.playerTag,
-                );
-                return (
-                  p.contribution !== null &&
-                  old?.contribution != null &&
-                  p.contribution > old.contribution
-                );
-              })
-              .map((p) => p.name + " (" + p.playerTag + ")")
-              .join(", ") || "Nenhum confirmado"}
-          </p>
-          <p>
-            Pioraram:{" "}
-            {base
-              .filter((p) => {
-                const old = (comparison.data || prior)?.participants.find(
-                  (x) => x.playerTag === p.playerTag,
-                );
-                return (
-                  p.contribution !== null &&
-                  old?.contribution != null &&
-                  p.contribution < old.contribution
-                );
-              })
-              .map((p) => p.name + " (" + p.playerTag + ")")
-              .join(", ") || "Nenhum confirmado"}
-          </p>
-        </details>
         <div className="toolbar">
           {input("search", "Nome ou player_tag", "search")}
           {select("membership", "Vínculo", [
@@ -613,8 +510,7 @@ export function Wars() {
           membership.isError ||
           analytics.isError ||
           roster.isError ||
-          list.isError ||
-          comparison.isError) && (
+          list.isError) && (
           <p role="status">
             Histórico, vínculo ou doações incompletos. Filtros dependentes podem
             não ter evidência suficiente.{" "}
@@ -748,11 +644,6 @@ export function Wars() {
                       >
                         Evolução e contexto
                       </button>
-                      <Link
-                        to={"/comparar?tags=" + encodeURIComponent(p.playerTag)}
-                      >
-                        Comparar jogador
-                      </Link>
                     </td>
                   </tr>
                   {open === p.playerTag && (

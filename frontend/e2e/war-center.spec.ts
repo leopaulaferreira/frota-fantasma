@@ -104,11 +104,11 @@ test("filtros combinados, URL, nomes iguais e cobertura", async ({ page }) => {
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("#B");
 });
-test("comparação separa score de soma e mantém evidências", async ({
+test("guerra selecionada mostra a participação e as evidências por membro", async ({
   page,
 }, info) => {
   await page.goto("/guerras/1?compare=2");
-  await expect(page.getByText("12.345", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Comparação lado a lado", { exact: true })).toHaveCount(0);
   await expect(page.getByText("2.000", { exact: true }).first()).toBeVisible();
   await page
     .getByRole("button", { name: "Evidências", exact: true })
