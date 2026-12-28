@@ -163,6 +163,10 @@ test("recortes antigos e falhas não viram zero", async ({ page }) => {
       .getByRole("alert")
       .filter({ hasText: "coleta automática está desativada" }),
   ).toBeVisible();
+  const warning = page.getByText("Corrida sem coleta válida na última hora do recorte.");
+  await expect(warning).toBeHidden();
+  await page.getByText("Coleta incompleta", {exact: true}).click();
+  await expect(warning).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   await expect(
     page.getByText(

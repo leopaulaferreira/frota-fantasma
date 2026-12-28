@@ -310,6 +310,17 @@ function PrivateWeeklyReview() {
                   Corrida <b>{saoPauloTime(r.riverCapturedAt)}</b>
                 </span>
                 <small>Horários de São Paulo</small>
+                {(!r.membersFresh || !r.riverFresh || !r.rosterComplete) && (
+                  <details className="review-collection-note">
+                    <summary>Coleta incompleta</summary>
+                    <ul>
+                      {!r.rosterComplete && <li>Elenco incompleto.</li>}
+                      {!r.membersFresh && <li>Elenco sem coleta válida na última hora do recorte.</li>}
+                      {!r.riverFresh && <li>Corrida sem coleta válida na última hora do recorte.</li>}
+                      <li>Dados ausentes ficam sem pontuação.</li>
+                    </ul>
+                  </details>
+                )}
               </div>
               <details className="review-help">
                 <summary>Como funciona a revisão</summary>
@@ -349,20 +360,6 @@ function PrivateWeeklyReview() {
               <p role="alert" className="error">
                 A coleta automática está desativada. Ative-a ou use “Atualizar
                 dados” antes do horário de revisão.
-              </p>
-            )}
-            {(!r.membersFresh || !r.riverFresh || !r.rosterComplete) && (
-              <p role="alert" className="error">
-                {[
-                  !r.rosterComplete && "Elenco incompleto.",
-                  !r.membersFresh &&
-                    "Elenco sem coleta válida na última hora do recorte.",
-                  !r.riverFresh &&
-                    "Corrida sem coleta válida na última hora do recorte.",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}{" "}
-                Dados ausentes ficam sem pontuação.
               </p>
             )}
             <div

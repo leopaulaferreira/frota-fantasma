@@ -424,6 +424,8 @@ main .weekly-review-head {
 .weekly-review-page .review-deadline { padding: 10px 16px; }
 .review-source-times { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: var(--text-secondary); font-size: .77rem; }
 .review-source-times b { color: var(--text-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
+.review-collection-note summary { color: var(--accent-brass); cursor: pointer; }
+.review-collection-note ul { padding-inline-start: 1rem; margin: 5px 0; }
 .weekly-review-page .prospect-summary { gap: 8px; margin-block: 12px; }
 .weekly-review-page .prospect-summary button { flex-direction: row; align-items: center; min-height: 46px; padding: 8px 12px; }
 .weekly-review-page .prospect-summary strong { font-size: 1.35rem; }
