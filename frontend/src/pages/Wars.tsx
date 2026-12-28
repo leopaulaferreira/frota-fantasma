@@ -30,6 +30,12 @@ import {
   type WarPlayer,
   type WarEvent,
 } from "../lib/warAnalysis";
+function warGoalStatus(points: number | null, decks: number | null) {
+  if (points === null || decks === null) return "missing";
+  if (points >= 1600) return decks === 16 ? "both" : "pointsOnly";
+  return decks === 16 ? "decksOnly" : "neither";
+}
+
 async function events() {
   const result: WarEvent[] = [];
   for (let page = 0; ; page++) {
@@ -239,6 +245,7 @@ export function Wars() {
         return false;
       const points = known(p.contribution),
         decks = known(p.decksUsed);
+      if (v("goals") && warGoalStatus(points, decks) !== v("goals")) return false;
       if (
         (v("points") === "zero" && points !== 0) ||
         (v("points") === "low" && (points === null || points >= 1600)) ||
@@ -451,6 +458,13 @@ export function Wars() {
             ["current", "Membros atuais participantes"],
             ["former", "Ex-membros participantes"],
             ["roster", "Elenco atual, inclusive sem registro"],
+          ])}
+          {select("goals", partial ? "Metas até a coleta" : "Metas no fechamento", [
+            ["both", "1.600+ pontos e 16 decks"],
+            ["pointsOnly", "Só a meta de pontos"],
+            ["decksOnly", "Só a meta de decks"],
+            ["neither", "Nenhuma das duas metas"],
+            ["missing", "Dados incompletos"],
           ])}
           {select("points", "Pontuação", [
             ["zero", "Zero"],

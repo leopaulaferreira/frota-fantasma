@@ -206,3 +206,27 @@ test("faixas avançadas combinam pontos e decks e preservam links de vínculo an
   await page.getByLabel("Pontos mínimos").fill("2100");
   await expect(page.locator(".war-player-table tbody tr")).toHaveCount(0);
 });
+
+test("metas da guerra distinguem decks, pontuação e falta de leitura", async ({page}) => {
+  const participants = [
+    ...entries,
+    {playerTag: "#D", name: "Ambas", contribution: 1600, decksUsed: 16},
+    {playerTag: "#E", name: "Só decks", contribution: 1599, decksUsed: 16},
+    {playerTag: "#F", name: "Leitura parcial", contribution: 1700, decksUsed: null},
+  ];
+  await page.route("**/api/wars/1", route => route.fulfill({json: {war: wars[0], participants}}));
+  await page.goto("/guerras/1");
+  const goals = page.getByLabel("Metas no fechamento");
+  const rows = page.locator(".war-member-row");
+  await expect(rows).toHaveCount(6);
+  await expect(page.getByRole("link", {name: "Comparar jogador"})).toHaveCount(0);
+  for (const [value, tag] of [["pointsOnly", "#B"], ["decksOnly", "#E"], ["both", "#D"], ["neither", "#A"]]) {
+    await goals.selectOption(value);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(tag);
+  }
+  await goals.selectOption("missing");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", {name: "Limpar filtros"}).click();
+  await expect(rows).toHaveCount(6);
+});
