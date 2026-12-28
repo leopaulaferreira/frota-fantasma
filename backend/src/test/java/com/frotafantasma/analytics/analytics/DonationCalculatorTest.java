@@ -25,6 +25,9 @@ class DonationCalculatorTest {
         assertThat(periods.getFirst().peakCounter().value()).isEqualTo(989);
         assertThat(periods.getLast().peakCounter().value()).isEqualTo(586);
         assertThat(periods.getLast().peakCounter().period().from()).isEqualTo(depois);
+        var seasonal=DonationCalculator.seasonPeaks(elenco, ZoneId.of("America/Sao_Paulo"),
+                LocalDate.parse("2026-11-23"), LocalDate.parse("2026-12-07"), cutoff);
+        assertThat(seasonal.get(1L)).isEqualTo(new DonationCalculator.SeasonDonations(1575,2));
     }
     @Test void resetNuncaSubtraiDoacoesENaoSomaContadoresRepetidos() {
         var rows=List.of(row(1,"2026-10-05T10:00:00Z",100),row(2,"2026-10-05T11:00:00Z",180),

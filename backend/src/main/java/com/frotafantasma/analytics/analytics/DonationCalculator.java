@@ -50,17 +50,41 @@ public final class DonationCalculator {
         return resets;
     }
 
+    private static LocalDate donationWeek(Instant at, ZoneId zone, Map<LocalDate, Instant> resetsByWeek) {
+        LocalDate key = week(at, zone);
+        Instant boundary = resetsByWeek.get(key);
+        Instant nextBoundary = resetsByWeek.get(key.plusWeeks(1));
+        if (boundary != null && at.isBefore(boundary)) key = key.minusWeeks(1);
+        else if (nextBoundary != null && !at.isBefore(nextBoundary)) key = key.plusWeeks(1);
+        return key;
+    }
+
+    /** Sum one observed peak per donation cycle, using the same reset boundaries as Guardião. */
+    public record SeasonDonations(long total, int weeks) {}
+    public static Map<Long, SeasonDonations> seasonPeaks(List<ClanMembershipSnapshot> snapshots, ZoneId zone,
+            LocalDate firstWeek, LocalDate endWeek, Instant cutoff) {
+        var resets = observedResets(snapshots, cutoff);
+        var peaks = new HashMap<Long, Map<LocalDate, Integer>>();
+        for (var snapshot : snapshots) {
+            if (!valid(snapshot.getDonations()) || !snapshot.getCapturedAt().isBefore(cutoff)) continue;
+            var week = donationWeek(snapshot.getCapturedAt(), zone, resets);
+            if (!week.isBefore(firstWeek) && week.isBefore(endWeek))
+                peaks.computeIfAbsent(snapshot.getPlayerId(), id -> new HashMap<>())
+                        .merge(week, snapshot.getDonations(), Math::max);
+        }
+        var result = new HashMap<Long, SeasonDonations>();
+        peaks.forEach((id, weeks) -> result.put(id,
+                new SeasonDonations(weeks.values().stream().mapToLong(Integer::longValue).sum(), weeks.size())));
+        return result;
+    }
+
     static List<DonationPeriod> calculate(List<ClanMembershipSnapshot> snapshots,
             List<MembershipEvent> events, ZoneId zone, Instant cutoff, Map<LocalDate, Instant> resetsByWeek) {
         var grouped = new TreeMap<LocalDate, List<ClanMembershipSnapshot>>();
         for (var s : snapshots) {
             Instant at = s.getCapturedAt();
             if (!at.isBefore(cutoff)) continue;
-            LocalDate key = week(at, zone);
-            Instant boundary = resetsByWeek.get(key);
-            Instant nextBoundary = resetsByWeek.get(key.plusWeeks(1));
-            if (boundary != null && at.isBefore(boundary)) key = key.minusWeeks(1);
-            else if (nextBoundary != null && !at.isBefore(nextBoundary)) key = key.plusWeeks(1);
+            LocalDate key = donationWeek(at, zone, resetsByWeek);
             grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(s);
         }
         var result = new ArrayList<DonationPeriod>();
