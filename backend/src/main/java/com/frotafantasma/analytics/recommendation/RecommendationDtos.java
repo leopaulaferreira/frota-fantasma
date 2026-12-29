@@ -33,6 +33,7 @@ public final class RecommendationDtos {
                                String playerTag, String status, String color, JsonNode evidence) {}
     public record Alert(UUID evaluationId, String playerTag, String status, Instant analysisCutoff) {}
     public record FinalAward(String title, String playerTag, JsonNode evidence) {}
+    public record AwardWeeks(LocalDate currentWeek, List<LocalDate> publishedWeeks) {}
     public record AwardBatch(LocalDate week, UUID evaluationId, Instant finalizedAt, String timezone,
                              List<FinalAward> awards) {}
     public record AwardRecipient(String tag, String name) {}

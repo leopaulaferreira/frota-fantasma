@@ -78,6 +78,9 @@ public class RecommendationRepository {
     public long countStatuses(String clan, String tag) {
         return sql.queryForObject("select count(*) from member_status m join recommendation_evaluation e on e.id=m.evaluation_id where e.clan_tag=? and m.player_tag=?",Long.class,clan,tag);
     }
+    public List<LocalDate> publishedAwardWeeks(String clan) {
+        return sql.queryForList("select week from weekly_award_batch where clan_tag=? order by week desc", LocalDate.class, clan);
+    }
     public Optional<AwardBatch> awards(String clan, LocalDate week) {
         var batches = sql.query("select evaluation_id,finalized_at,timezone from weekly_award_batch where clan_tag=? and week=?",
                 (r,n)->new AwardBatch(week,r.getObject(1,UUID.class),r.getTimestamp(2).toInstant(),r.getString(3),List.of()),clan,week);

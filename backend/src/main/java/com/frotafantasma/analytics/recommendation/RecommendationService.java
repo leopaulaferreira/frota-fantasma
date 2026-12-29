@@ -96,6 +96,10 @@ public class RecommendationService {
     public Page<ReceivedAward> receivedAwards(String tag, int page, int size) {
         return repository.receivedAwards(api.clanTag(), tag, page, size);
     }
+    public AwardWeeks awardWeeks() {
+        var week = DonationCalculator.week(clock.instant(), rules.current().settings().analytics().timezone());
+        return new AwardWeeks(week, repository.publishedAwardWeeks(api.clanTag()));
+    }
     public AwardBatch awards(LocalDate week) {
         return repository.awards(api.clanTag(),week).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Ainda não há premiação definitiva nesta semana."));
     }

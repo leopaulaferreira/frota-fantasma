@@ -50,5 +50,6 @@ public class RecommendationController {
     public Page<ReceivedAward> playerAwards(@PathVariable @Pattern(regexp="#[A-Z0-9]{3,31}") String tag,
             @RequestParam(defaultValue="0") @Min(0) int page,
             @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) { return recommendations.receivedAwards(tag,page,size); }
+    @GetMapping("/awards/weeks") public AwardWeeks awardWeeks() { return recommendations.awardWeeks(); }
     @GetMapping("/awards/{week}") public AwardBatch awards(@PathVariable LocalDate week) { return recommendations.awards(week); }
 }
