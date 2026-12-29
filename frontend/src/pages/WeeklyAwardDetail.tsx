@@ -9,6 +9,7 @@ import {
   type Highlight,
   type Report,
 } from "../lib/api";
+import { mondayOf } from "../lib/weeks";
 import { title } from "../lib/labels";
 import {
   awardStandings,
@@ -17,16 +18,23 @@ import {
 } from "../lib/weeklyAward";
 
 export function WeeklyAwardDetail({ category }: { category: WeeklyTitle }) {
-  const [params] = useSearchParams();
-  const week = params.get("week") || "";
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(week);
-  const batch = useWeeklyBatch(valid ? week : undefined);
+  const [params, setParams] = useSearchParams();
+  const calendar = useQuery({
+    queryKey: ["weekly-award-weeks"],
+    queryFn: () => api<{ currentWeek: string; publishedWeeks: string[] }>("/recommendations/awards/weeks"),
+    refetchInterval: 60000,
+  });
+  const requested = params.get("week") || "";
+  const week = (requested && mondayOf(requested) === requested ? requested : calendar.data?.currentWeek) || "";
+  const weeks = [...new Set([week, calendar.data?.currentWeek, ...(calendar.data?.publishedWeeks ?? [])])]
+    .filter((w): w is string => Boolean(w)).sort().reverse();
+  const batch = useWeeklyBatch(week);
   const id = batch.data?.evaluationId;
   const closed = !!batch.data;
   const published = batch.data?.awards.find((a) => a.title === category);
   const report = useQuery({
     queryKey: ["weekly-award-report", week, id ?? null],
-    enabled: valid && batch.isSuccess && (!closed || Boolean(published && id)),
+    enabled: Boolean(week) && batch.isSuccess && (!closed || Boolean(published && id)),
     refetchInterval: id ? false : 60000,
     queryFn: async () =>
       id
@@ -43,11 +51,20 @@ export function WeeklyAwardDetail({ category }: { category: WeeklyTitle }) {
   return (
     <>
       <Heading title={title(category)} eyebrow="PREMIAÇÕES">
+        {week && <label>Semana da premiação
+          <select value={week} onChange={event => {
+            const next = new URLSearchParams(params);
+            next.set("week", event.target.value);
+            setParams(next);
+          }}>
+            {weeks.map(w => <option key={w} value={w}>{date(w)}{w === calendar.data?.currentWeek ? " · Atual" : ""}</option>)}
+          </select>
+        </label>}
         <Link to="/premiacoes">Voltar às premiações →</Link>
       </Heading>
-      {!valid ? (
-        <p>Abra a disputa pela semana desejada em Premiações.</p>
-      ) : (
+      {calendar.isError && <p role="alert">Falha ao carregar as semanas. <button onClick={() => calendar.refetch()}>Tentar novamente</button></p>}
+      {!week && calendar.isPending && <p>Carregando semanas…</p>}
+      {week && (
         <QueryState query={batch}>
           {closed && !published ? (
             <p>

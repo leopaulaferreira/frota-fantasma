@@ -272,3 +272,36 @@ test("histórico reúne os títulos e abre a apuração original do Fantasma", a
   await cards.nth(1).getByRole("link", {name:"Apuração original →"}).click();
   await expect(page.getByLabel("Encerramento do ciclo")).toHaveValue(week);
 });
+
+for (const [index, slug] of ["mestre-da-guerra", "guardiao-da-frota"].entries()) {
+  test(`troca a semana em ${slug} e restaura a seleção ao voltar`, async ({ page }) => {
+    const previous = "2026-10-05";
+    const current = report.week;
+    await page.route("**/api/recommendations/awards/weeks", r => r.fulfill({
+      json: {currentWeek: current, publishedWeeks: [current, previous]},
+    }));
+    for (const [week, value] of [[current, 800], [previous, 586]] as const) {
+      const h = report.highlights[index];
+      await page.route("**/api/recommendations/awards/" + week, r => r.fulfill({
+        json: {evaluationId: week, awards: [{title: h.title, playerTag: h.playerTag,
+          evidence: {...h, result: {...h.result, value}}}]},
+      }));
+      await page.route("**/api/recommendations/evaluations/" + week, r => r.fulfill({json: {report}}));
+    }
+    await page.goto("/premiacoes/" + slug);
+    const selector = page.getByLabel("Semana da premiação");
+    const result = page.getByRole("table", {name: "Resultado da disputa semanal"});
+    await expect(selector).toHaveValue(current);
+    await expect(selector.locator("option")).toHaveCount(2);
+    await expect(result).toContainText("800");
+    await selector.selectOption(previous);
+    await expect(page).toHaveURL(new RegExp(slug + "\\?week=" + previous + "$"));
+    await expect(result).toContainText("586");
+    await page.reload();
+    await expect(selector).toHaveValue(previous);
+    await expect(result).toContainText("586");
+    await page.goBack();
+    await expect(selector).toHaveValue(current);
+    await expect(result).toContainText("800");
+  });
+}
