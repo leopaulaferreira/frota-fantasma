@@ -1,3 +1,4 @@
+import { WeeklyAwardDetail } from "./pages/WeeklyAwardDetail";
 import { ImmortalClassification } from "./components/ImmortalSeason";
 import { art, artInteraction } from "./components/royale";
 import { LadderHistory } from "./pages/LadderHistory";
@@ -202,6 +203,8 @@ function App() {
             <Route path="/recomendacoes" element={<Recommendations />} />
             <Route path="/recomendacoes/:id" element={<Recommendations />} />
             <Route path="/premiacoes" element={<Awards />} />
+            <Route path="/premiacoes/mestre-da-guerra" element={<WeeklyAwardDetail category="CAPITAO_DA_GUERRA" />} />
+            <Route path="/premiacoes/guardiao-da-frota" element={<WeeklyAwardDetail category="GUARDIAO_DA_FROTA" />} />
             <Route path="/premiacoes/alma-imortal" element={<ImmortalClassification />} />
             <Route path="/premiacoes/fantasma-lendario" element={<LegendaryManagement />} />
             <Route path="/ladder" element={<LadderHistory />} />
