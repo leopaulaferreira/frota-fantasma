@@ -560,7 +560,7 @@ test("mural mostra fechamento automático e títulos publicados", async ({ page 
   const projection = page.getByRole("heading", { name: "Premiações do clã" });
   await expect(final).toBeVisible();
   expect((await projection.boundingBox())!.y).toBeLessThan((await final.boundingBox())!.y);
-  await expect(page.getByRole("link", { name: "Avaliação original →" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Consultar disputa →" })).toBeVisible();
 });
 
 
@@ -808,6 +808,7 @@ test("recomendações centraliza análises e preserva filtro, histórico e atalh
 
 test("Guardião identifica pico e semana encerrada sem relabelar evidências antigas", async ({ page }) => {
   let closing = true;
+  await page.route("**/api/recommendations/awards/" + report.week, r => r.fulfill({status: 404}));
   await page.route(/\/api\/analytics(?:\?.*)?$/, async route => {
     const data = structuredClone(report);
     if (closing) {
@@ -828,11 +829,11 @@ test("Guardião identifica pico e semana encerrada sem relabelar evidências ant
   await expect(guardian).toContainText("Maior contador semanal coletado");
   await expect(guardian).toContainText("semana encerrada de 05/10/2026");
   await expect(guardian).toContainText("800");
-  await guardian.getByRole("button", { name: "Consultar dados de Guardião da Frota" }).click();
-  const capture = page.getByRole("dialog").locator("time");
+  await guardian.getByRole("link", { name: "Consultar disputa de Guardião da Frota" }).click();
+  const capture = page.getByRole("table").locator("time");
   await expect(capture).toHaveAttribute("datetime", "2026-10-11T23:12:00Z");
   await expect(capture).toContainText("20:12:00");
-  await page.getByRole("button", {name: "Fechar explicação"}).click();
+  await page.goBack();
   closing = false;
   await page.reload();
   await expect(guardian).toContainText("Doações observadas");

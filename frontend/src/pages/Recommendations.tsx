@@ -7,6 +7,7 @@ import { LegendaryHistoryCard, type LegendaryHistoryEntry } from "../components/
 import { LegendaryAward } from "../components/LegendaryAward";
 import { ElderProspects } from "../components/ElderProspects";
 import { useAdmin } from "../lib/auth";
+import { weeklyAwardPath } from "../lib/weeklyAward";
 import { AwardCard } from "../components/royale";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -493,9 +494,9 @@ export function Awards() {
                   name="Evidências"
                   metric={a.evidence.result}
                 />
-                <Link to={"/recomendacoes/" + a.evaluationId}>
-                  Avaliação original →
-                </Link>
+                {a.title === "CAPITAO_DA_GUERRA" || a.title === "GUARDIAO_DA_FROTA"
+                  ? <Link to={weeklyAwardPath(a.title, a.week)}>Consultar disputa →</Link>
+                  : <Link to={"/recomendacoes/" + a.evaluationId}>Avaliação original →</Link>}
               </article>
             )}
           </div>

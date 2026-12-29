@@ -184,15 +184,28 @@ test("abre a gestão pelo cartão mesmo sem projeção tradicional ou ciclo", as
   await expect(page.getByText(/Próxima apuração prevista/)).toBeVisible();
 });
 
-test("consulta o indicador de cada título tradicional pelo cartão", async ({ page }) => {
+test("consulta as classificações publicadas de Mestre e Guardião pela semana do cartão", async ({ page }) => {
+  const [master, guardian] = report.highlights;
+  const challenger = report.players[2];
+  const saved = structuredClone(report);
+  const ranking = `rankedCandidates=[${master.playerTag}, ${guardian.playerTag}, ${challenger.tag}]`;
+  const awards = [master, guardian].map((h, index) => ({
+    ...h, evidence: {...h, result: {...h.result, value: index ? 586 : 3500,
+      dataUsed: index ? [ranking] : ["war:1/participant:1:fame=3500,decksUsed=16;source=DIRECT_API", ranking]}}
+  }));
+  saved.players[2].metrics.guardianDonations = {...guardian.result, value: 500};
+  await page.route("**/api/recommendations/awards/" + report.week, r => r.fulfill({json:{evaluationId: "eval-1", awards}}));
+  await page.route("**/api/recommendations/evaluations/eval-1", r => r.fulfill({json:{report:saved}}));
   await page.goto("/premiacoes");
-  const cards = page.locator(".awards-four > .royale-award:not(.legendary-card)");
-  await expect(cards).toHaveCount(3);
-  for (const card of await cards.all()) {
-    await card.getByRole("button", { name: /Consultar dados de/ }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Como foi calculado")).toBeVisible();
-    await dialog.getByRole("button", { name: "Fechar explicação" }).click();
+  for (const [index, name] of ["Mestre da Guerra", "Guardião da Frota"].entries()) {
+    await page.getByRole("link", {name: "Consultar disputa de " + name}).click();
+    await expect(page).toHaveURL(new RegExp("week=" + report.week));
+    const table = page.getByRole("table", {name: "Resultado da disputa semanal"});
+    await expect(table.locator("tbody tr")).toHaveCount(index ? 2 : 3);
+    await expect(table.locator("tbody tr").first()).toContainText(index ? "586" : "3.500");
+    await expect(table.locator("tbody tr").nth(1)).toContainText(index ? "500" : "3.000");
+    if (index) await expect(table).not.toContainText(report.players[0].name);
+    await page.getByRole("link", {name:"Voltar às premiações →"}).click();
   }
 });
 
@@ -217,7 +230,7 @@ test("resumo distingue projeção, evidência formalizada e categoria sem venced
     : route.fulfill({status: 404, json: {detail: "Semana em aberto"}}));
   await page.goto("/premiacoes");
   const cards = page.locator(".awards-four > .royale-award:not(.legendary-card)");
-  await expect(cards.getByText(/lidera a projeção/)).toHaveCount(3);
+  await expect(cards.getByText(/lidera a projeção/)).toHaveCount(2);
   closed = true;
   await page.reload();
   const guardian = cards.filter({hasText: "Guardião da Frota"});
@@ -242,7 +255,7 @@ test("histórico reúne os títulos e abre a apuração original do Fantasma", a
   await page.goto("/premiacoes");
   const cards = page.locator(".timeline > article");
   await expect(cards).toHaveCount(3);
-  await expect(cards.first().getByText("Avaliação original →")).toBeVisible();
+  await expect(cards.first().getByText("Consultar disputa →")).toBeVisible();
   await expect(cards.nth(1)).not.toContainText(/experimental/i);
   await expect(page.locator(".timeline").getByRole("button", {name:"Copiar resumo"})).toHaveCount(0);
   await expect(cards.nth(1)).toContainText("11.200 troféus");

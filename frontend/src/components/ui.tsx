@@ -143,14 +143,12 @@ export function MetricView({
   compact = false,
   icon,
   context,
-  consultLabel,
 }: {
   metric?: Metric;
   name: string;
   compact?: boolean;
   icon?: string;
   context?: string;
-  consultLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -201,11 +199,6 @@ export function MetricView({
           )}
         </button>
       </div>
-      {consultLabel && (
-        <button type="button" className="award-consult" aria-haspopup="dialog" aria-label={consultLabel} onClick={() => dialog.current?.showModal()}>
-          Consultar
-        </button>
-      )}
       {createPortal(
         <dialog
           ref={dialog}
