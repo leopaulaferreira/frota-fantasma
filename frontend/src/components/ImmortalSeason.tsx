@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { date, format, useApi } from "../lib/api";
 import { Heading, QueryState } from "./ui";
 import { art, artInteraction } from "./royale";
@@ -11,7 +10,7 @@ type Member = {
 type Standing = {
   season: number; section: number; wars: number; published: string; status: string; ranking: Member[];
 };
-type Overview = { sections: number[]; selected: Standing | null };
+type Overview = { currentSeason: number | null; publishedSeasons: number[]; sections: number[]; selected: Standing | null };
 export type ImmortalHistoryEntry = {
   week: string; evaluationId: null; title: "ALMA_IMORTAL"; finalizedAt: string; evidence: Standing;
 };
@@ -47,6 +46,7 @@ export function ImmortalHistoryCard({entry}: {entry: ImmortalHistoryEntry}) {
     <small>Temporada {entry.evidence.season} · publicado em {date(entry.finalizedAt)}</small>
     <h3>Alma Imortal</h3>
     <StandingsTable standing={entry.evidence} podium />
+    <Link to={classification+"?season="+entry.evidence.season}>Consultar temporada →</Link>
   </article>;
 }
 
@@ -74,8 +74,14 @@ export function ImmortalCard() {
 }
 
 export function ImmortalClassification() {
-  const [section, setSection] = useState("");
-  const q = useApi<Overview>("/immortal-season" + (section ? "?section="+section : ""), 60000);
+  const [params, setParams] = useSearchParams();
+  const season = params.get("season") || "";
+  const section = params.get("section") || "";
+  const query = new URLSearchParams();
+  if (season) query.set("season", season);
+  if (section) query.set("section", section);
+  const q = useApi<Overview>("/immortal-season" + (query.size ? "?" + query : ""), 60000);
+  const archived = Boolean(season && Number(season) !== q.data?.currentSeason);
   const s = q.data?.selected;
   return <>
     <Heading title="Alma Imortal" eyebrow="CLASSIFICAÇÃO DA TEMPORADA" />
@@ -83,21 +89,29 @@ export function ImmortalClassification() {
     <QueryState query={q}>
       {q.data && <section className="panel">
         <div className="toolbar">
-          <h2>{s ? "Temporada "+s.season : "Guerras encerradas"}</h2>
-          <label>Classificação até a semana
-            <select value={section} onChange={e => setSection(e.target.value)}>
+          <label>Temporada
+            <select value={archived ? season : ""} onChange={e => setParams(e.target.value ? {season: e.target.value} : {})}>
+              <option value="">{q.data.currentSeason ? "Temporada "+q.data.currentSeason+" · Atual" : "Temporada atual"}</option>
+              {archived && !q.data.publishedSeasons.includes(Number(season)) && <option value={season}>Temporada {season} · Sem publicação</option>}
+              {q.data.publishedSeasons.filter(n => n !== q.data?.currentSeason).map(n =>
+                <option key={n} value={n}>Temporada {n}</option>)}
+            </select>
+          </label>
+          {!archived && <label>Classificação até a semana
+            <select value={section} onChange={e => setParams(e.target.value ? {section: e.target.value} : {})}>
               <option value="">Última encerrada</option>
               {q.data.sections.map(n => <option key={n} value={n}>Semana {n+1}</option>)}
             </select>
-          </label>
+          </label>}
         </div>
+        {!archived && !q.data.publishedSeasons.some(n => n !== q.data?.currentSeason) && <p className="muted">Ainda não há pódios publicados de temporadas anteriores.</p>}
         {s ? <>
           <strong>{statusLabels[s.status]}</strong>
           <p>{s.wars} {s.wars===1 ? "guerra encerrada" : "guerras encerradas"} até {date(s.published)}.</p>
           <p>Ordem por guerras com 16 decks, total de decks e média de pontos. Em empate, vence a maior soma dos picos semanais de doações observadas. A tag decide a igualdade total.</p>
           {s.status==="FINAL" && <><h3>Pódio da temporada</h3><StandingsTable standing={s} podium /></>}
           {s.status==="FINAL" ? <details><summary>Classificação completa</summary><StandingsTable standing={s} /></details> : <StandingsTable standing={s}/>}
-        </> : <p>Aguardando resultado oficial da guerra.</p>}
+        </> : <p>{archived ? "Esta temporada não tem pódio publicado." : "Aguardando resultado oficial da guerra."}</p>}
       </section>}
     </QueryState>
   </>;

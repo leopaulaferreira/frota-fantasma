@@ -74,7 +74,7 @@ test.beforeEach(async ({ page }) => {
         route.request().method() === "POST" ? evaluation : paged([evaluation]);
     else if (path === "/api/recommendations/evaluations/eval-1")
       result = evaluation;
-    else if (path === "/api/immortal-season") result = {sections: [], selected: null};
+    else if (path === "/api/immortal-season") result = {currentSeason:null, publishedSeasons:[], sections: [], selected: null};
     else if (path === "/api/recommendations/awards/recipients") result = [];
     else if (path === "/api/recommendations/awards/history" || path.endsWith("/awards")) result = paged([award]);
     else if (
@@ -1153,8 +1153,14 @@ test("Alma Imortal mostra o pódio da temporada e a parcial de cada semana", asy
     tag: "#P"+i, name, complete: 4, decks: 64, average: 2500, donations: 620-i*100, donationWeeks: 4,
   }));
   await page.route("**/api/immortal-season*", route => {
-    const past = new URL(route.request().url()).searchParams.get("section") === "1";
-    return route.fulfill({json: {sections: [3,2,1,0], selected: {
+    const params = new URL(route.request().url()).searchParams;
+    const past = params.get("section") === "1";
+    const calendar = {currentSeason:139, publishedSeasons:[139,138]};
+    if (params.get("season") === "138") return route.fulfill({json:{...calendar, sections:[], selected:{
+      season:138, section:4, wars:5, published:"2026-11-30T09:40:00Z", status:"FINAL",
+      ranking: ranking.map(m => ({...m, average:2810, donations:740, donationWeeks:5})),
+    }}});
+    return route.fulfill({json: {...calendar, sections: [3,2,1,0], selected: {
       season: 139, section: past ? 1 : 3, wars: past ? 2 : 4, status: past ? "PARTIAL" : "FINAL",
       published: "2026-12-28T09:40:00Z", ranking,
     }}});
@@ -1169,4 +1175,15 @@ test("Alma Imortal mostra o pódio da temporada e a parcial de cada semana", asy
   await expect(page.getByText("Classificação parcial", {exact: true})).toBeVisible();
   await expect(podium).toHaveCount(0);
   await expect(page.getByRole("table", {name: "Classificação do Alma Imortal"}).locator("tbody tr")).toHaveCount(4);
+  await page.getByRole("combobox", {name:"Temporada", exact:true}).selectOption("138");
+  await expect(page).toHaveURL(/alma-imortal\?season=138$/);
+  await expect(page.getByLabel("Classificação até a semana")).toHaveCount(0);
+  await expect(podium.locator("tbody tr")).toHaveCount(3);
+  await expect(podium.locator("tbody tr").first()).toContainText("2.810");
+  await expect(podium.locator("tbody tr").first()).toContainText("740");
+  await page.reload();
+  await expect(page.getByRole("combobox", {name:"Temporada", exact:true})).toHaveValue("138");
+  await page.getByRole("combobox", {name:"Temporada", exact:true}).selectOption("");
+  await expect(page.getByLabel("Classificação até a semana")).toHaveValue("");
+  await expect(podium.locator("tbody tr").first()).toContainText("620");
 });
