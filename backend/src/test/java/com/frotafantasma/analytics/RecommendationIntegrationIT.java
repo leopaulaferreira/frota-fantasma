@@ -133,7 +133,7 @@ class RecommendationIntegrationIT {
     }
     @Test void temporadaEsperaColiseuCongelaPodioEPermiteAcumularComTituloSemanal() throws Exception {
         sql.update("update immortal_rollout set enabled_at='2026-09-01'");
-        var partial=seasons.current(null).selected();
+        var partial=seasons.overview(null, null).selected();
         assertThat(partial.status()).isEqualTo("PARTIAL");
         assertThat(partial.ranking()).hasSize(3);
         var weekly=service.finalizeAwards(service.evaluate(new EvaluateRequest(WEEK,"season-week")).id());
@@ -148,7 +148,7 @@ class RecommendationIntegrationIT {
                 from clan where tag='#RQJGC9GV'
                 """);
         seasons.publishPending();
-        assertThat(seasons.current(null).selected().status()).isEqualTo("AWAITING_COLOSSEUM_RESULT");
+        assertThat(seasons.overview(null, null).selected().status()).isEqualTo("AWAITING_COLOSSEUM_RESULT");
         var finalWar=json.readValue("""
                 {"seasonId":137,"sectionIndex":4,"createdDate":"20261019T094000.000Z","standings":[{"rank":1,
                 "clan":{"tag":"#RQJGC9GV","participants":[{"tag":"#P01","name":"A","fame":3200,"decksUsed":16},
@@ -157,15 +157,26 @@ class RecommendationIntegrationIT {
         store.saveWarLog("#RQJGC9GV",List.of(finalWar),NOW);
         seasons.publishPending();
         seasons.publishPending();
-        var result=seasons.current(null).selected();
+        var result=seasons.overview(null, null).selected();
         assertThat(result.status()).isEqualTo("FINAL");
         assertThat(result.wars()).isEqualTo(5);
         assertThat(result.ranking()).extracting(m->m.tag()).containsExactly("#P01","#P02","#P03");
         assertThat(result.ranking().get(1).average()).isEqualTo(3020.0);
         assertThat(result.ranking().getFirst().donations()).isPositive();
-        assertThat(seasons.current(3).selected().status()).isEqualTo("PARTIAL");
+        assertThat(seasons.overview(null, 3).selected().status()).isEqualTo("PARTIAL");
         assertThat(service.awardHistory(0,10,"ALMA_IMORTAL",null).totalElements()).isEqualTo(1);
         assertThat(service.receivedAwards("#P01",0,10).items()).hasSize(2);
+        var nextWar=json.readValue("""
+                {"seasonId":138,"sectionIndex":0,"createdDate":"20261026T094000.000Z","standings":[{"rank":1,
+                "clan":{"tag":"#RQJGC9GV","participants":[{"tag":"#P01","name":"A","fame":1900,"decksUsed":16}]}}]}
+                """,RiverLogEntryDto.class);
+        store.saveWarLog("#RQJGC9GV",List.of(nextWar),NOW);
+        var archive=seasons.overview(137,null);
+        assertThat(archive.currentSeason()).isEqualTo(138);
+        assertThat(archive.publishedSeasons()).containsExactly(137);
+        assertThat(archive.selected()).isEqualTo(result);
+        assertThat(seasons.overview(136,null).selected()).isNull();
+
     }
 
     @Test void premiaSemanaEncerradaUmaVezSemDoisTitulosPorJogador() throws Exception {

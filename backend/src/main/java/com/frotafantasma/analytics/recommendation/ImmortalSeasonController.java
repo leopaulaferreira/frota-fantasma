@@ -9,7 +9,8 @@ public class ImmortalSeasonController {
     public ImmortalSeasonController(ImmortalSeasonService seasons) { this.seasons=seasons; }
 
     @GetMapping
-    public ImmortalSeasonService.Overview current(@RequestParam(required=false) Integer section) {
-        return seasons.current(section);
+    public ImmortalSeasonService.Overview overview(@RequestParam(required=false) Integer season,
+                                                  @RequestParam(required=false) Integer section) {
+        return seasons.overview(season, section);
     }
 }

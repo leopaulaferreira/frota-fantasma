@@ -50,23 +50,37 @@ public class ImmortalSeasonService {
                 (r,n)->new Closing(r.getLong(1),r.getLong(2),r.getInt(3),r.getInt(4),r.getTimestamp(5).toInstant(),r.getBoolean(6)),args.toArray());
     }
 
-    public record Overview(List<Integer> sections, Standing selected) {}
+    public record Overview(Integer currentSeason, List<Integer> publishedSeasons, List<Integer> sections, Standing selected) {}
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
-    public Overview current(Integer section) {
-        var weeks=closings(" and w.season_id=(select max(v.season_id) from war v where v.clan_id=w.clan_id and v.source='DIRECT_API')");
+    public Overview overview(Integer season, Integer section) {
+        String clan = config.clanTag();
+        var current = db.queryForObject("""
+                select max(w.season_id) from war w join clan c on c.id=w.clan_id where c.tag=? and w.source='DIRECT_API'
+                """, Integer.class, clan);
+        var published = db.queryForList("select season_id from immortal_season_award where clan_tag=? order by season_id desc",
+                Integer.class, clan);
+        var selected = season == null ? current : season;
+        var frozen = published.contains(selected)
+                ? db.queryForObject("select result from immortal_season_award where clan_tag=? and season_id=?",
+                        (r,n) -> decode(r.getString(1)), clan, selected)
+                : null;
+        if (selected == null || !selected.equals(current)) {
+            return new Overview(current, published, List.of(), frozen);
+        }
+        var weeks=closings(" and w.season_id=?", selected);
         var sections=weeks.stream().map(Closing::section).toList();
+        if (frozen != null && (section == null || section == frozen.section())) {
+            return new Overview(current, published, sections, frozen);
+        }
         var end=weeks.stream().filter(w -> section==null || w.section()==section).findFirst().orElse(null);
-        if (end==null) return new Overview(sections,null);
-        var frozen=db.query("select result from immortal_season_award where clan_tag=? and season_id=?",
-                (r,n)->decode(r.getString(1)),config.clanTag(),end.season());
-        if (!frozen.isEmpty() && frozen.getFirst().section()==end.section()) return new Overview(sections,frozen.getFirst());
+        if (end==null) return new Overview(current, published, sections, null);
         var result=standing(end);
         if (end.equals(weeks.getFirst()) && result.status().equals("PARTIAL") && colosseumInProgress(end)) {
             result=new Standing(result.season(),result.section(),result.wars(),result.published(),
                     "AWAITING_COLOSSEUM_RESULT",result.ranking());
         }
-        return new Overview(sections,result);
+        return new Overview(current, published, sections, result);
     }
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
