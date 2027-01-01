@@ -91,8 +91,18 @@ function reviewColumns(criterion: string): ReviewColumn[] {
   }
 }
 function PrivateWeeklyReview() {
-  const [params] = useSearchParams();
-  const [week, setWeek] = useState(() => mondayOf(params.get("week") || ""));
+  const [params, setParams] = useSearchParams();
+  const week = mondayOf(params.get("week") || "");
+  function selectWeek(day: string) {
+    const monday = mondayOf(day);
+    const next = new URLSearchParams(params);
+    if (monday) next.set("week", monday);
+    else next.delete("week");
+    setParams(next);
+    setNotice("");
+    setProgress("");
+    setFilter("");
+  }
   const [filter, setFilter] = useState("");
   const [warCount, setWarCount] = useState(4);
   const [expanded, setExpanded] = useState<string | null>(() => params.get("membro"));
@@ -263,23 +273,13 @@ function PrivateWeeklyReview() {
               type="date"
               aria-label="Semana da revisão"
               value={week || r?.week || ""}
-              onChange={(e) => {
-                setNotice("");
-                setProgress("");
-                setWeek(mondayOf(e.target.value));
-                setFilter("");
-              }}
+              onChange={(e) => selectWeek(e.target.value)}
             />
           </label>
           <button
-            onClick={() => {
-              setNotice("");
-              setProgress("");
-              setWeek("");
-              setFilter("");
-            }}
+            onClick={() => selectWeek(new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }))}
           >
-            Revisão mais recente
+            Semana atual
           </button>
           <button
             onClick={() => {
@@ -342,9 +342,8 @@ function PrivateWeeklyReview() {
                   líder e não confirma o encerramento oficial da guerra.
                 </p>
                 <small>
-                  O painel consulta os dados a cada minuto. De segunda a quarta,
-                  “Revisão mais recente” abre a semana anterior; de quinta a
-                  domingo, abre a semana em andamento.
+                  O painel consulta os dados a cada minuto. De segunda a quarta, a página abre
+                  na última revisão encerrada. Use “Semana atual” para acompanhar as coletas desta semana.
                 </small>
                 <p>
                   Quem fez exatamente 1.600 pontos ou está há exatamente 5 dias

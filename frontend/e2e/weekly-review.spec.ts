@@ -267,3 +267,15 @@ test("histórico individual alterna 2, 4 e 6 guerras e mantém o período ao tro
   await page.getByRole("button", {name: /^\d+\. Sem registro$/}).click();
   await expect(page.getByText("Sem guerras oficiais disponíveis até este recorte.")).toBeVisible();
 });
+
+test("Semana atual abre a segunda-feira desta semana em São Paulo", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T01:30:00Z"));
+  await page.route("**/api/leadership/weekly-review?week=2026-12-28", route =>
+    route.fulfill({json: {...report, week: "2026-12-28", phase: "LIVE"}}));
+  await page.goto("/expulsoes?week=2026-12-21");
+  await page.getByRole("button", {name: "Semana atual", exact: true}).click();
+  await expect(page).toHaveURL(/week=2026-12-28/);
+  await expect(page.getByText("Prévia em atualização · semana de 28/12/2026")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Semana da revisão", {exact:true})).toHaveValue("2026-12-28");
+});
