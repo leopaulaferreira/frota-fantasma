@@ -1187,3 +1187,28 @@ test("Alma Imortal mostra o pódio da temporada e a parcial de cada semana", asy
   await expect(page.getByLabel("Classificação até a semana")).toHaveValue("");
   await expect(podium.locator("tbody tr").first()).toContainText("620");
 });
+
+test("Dias offline abre o elenco atual em ordem de inatividade e filtra o mínimo de dias", async ({page}) => {
+  const sample = structuredClone(report);
+  const capture = "2026-10-12T12:00:00Z";
+  const hours = [121, null, 137, 54, 200];
+  sample.players.forEach((p,i) => {
+    const elapsed = hours[i];
+    p.currentMember = i !== 4;
+    p.metrics.offlineDays = metric(elapsed === null ? null : Math.floor(elapsed / 24),
+      {period:{from:capture, to:capture, basis:"MEMBER_SNAPSHOT"}});
+    p.metrics.lastKnownActivity = metric(elapsed === null ? null : new Date(Date.parse(capture)-elapsed*3600000).toISOString());
+  });
+  await page.route("**/api/analytics", r => r.fulfill({json:sample}));
+  await page.goto("/membros?week=2026-10-05");
+  await page.getByRole("button",{name:"Dias offline",exact:true}).click();
+  await expect(page).toHaveURL(/membros\?ordem=offlineDays$/);
+  await expect(page.getByLabel("Data da semana")).toHaveCount(0);
+  const rows = page.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("5d 17h");
+  await expect(rows.last()).toContainText("Sem leitura");
+  await page.getByLabel("Mínimo de dias offline").fill("5");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText("5d 1h");
+});

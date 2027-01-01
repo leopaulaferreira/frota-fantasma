@@ -2,6 +2,7 @@ import { ImmortalHistoryCard, type ImmortalHistoryEntry } from "../components/Im
 import { MemberWarChart } from "../components/MemberWarChart";
 import { MemberNavigation } from "../components/MemberNavigation";
 import { PlayerReview } from "../components/PlayerReview";
+import { offlineDuration } from "../lib/weeklyReview";
 import { mondayOf, shiftWeek } from "../lib/weeks";
 import { useAdmin } from "../lib/auth";
 import { LeaderNotes } from "../components/LeaderNotes";
@@ -35,12 +36,24 @@ import {
   Empty,
   Paged,
 } from "../components/ui";
+function observedOfflineSeconds(player: Player) {
+  const days = num(player.metrics.offlineDays);
+  if (days === null) return null;
+  const capture = player.metrics.offlineDays.period.to;
+  const activity = player.metrics.lastKnownActivity?.value;
+  const elapsed = capture && typeof activity === "string" ? (Date.parse(capture) - Date.parse(activity)) / 1000 : NaN;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : days * 86400;
+}
+
 export function Members() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const week = mondayOf(params.get("week") || "");
+  const sort = params.get("ordem") || "recentAverage";
+  const offline = sort === "offlineDays";
+  const [minDays, setMinDays] = useState("");
+  const week = offline ? "" : mondayOf(params.get("week") || "");
   const current = useApi<Report>("/analytics");
-  const q = useApi<Report>("/analytics" + (week ? "?week=" + week : ""));
+  const q = useApi<Report>("/analytics" + (week ? "?week=" + week : ""), offline ? 60000 : false);
   const [compare, setCompare] = useState(false);
   const selectedWeek = week || current.data?.week;
   const selectWeek = (value: string) => {
@@ -52,17 +65,18 @@ export function Members() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [role, setRole] = useState("");
-  const sort = params.get("ordem") || "recentAverage";
   const inactiveOnly = params.get("inativos") === "1";
   const offlineLimit = Number(q.data?.recommendationRules.settings.analytics.offlineDays);
   function updateFilter(key: string, value: string) {
     const next = new URLSearchParams(params);
+    if (key === "ordem" && value === "offlineDays") next.delete("week");
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next);
   }
   const [former, setFormer] = useState(false);
   const sortValue = (player: Player) => {
+    if (offline) return observedOfflineSeconds(player) ?? -Infinity;
     const metric = player.metrics[sort];
     if (sort === "recentParticipation" && typeof metric?.value === "string") {
       const [participated, wars] = metric.value.split("/").map(Number);
@@ -73,7 +87,8 @@ export function Members() {
   const players = (q.data?.players || [])
     .filter(
       (p) =>
-        (former || p.currentMember) &&
+        ((former && !offline) || p.currentMember) &&
+        (!offline || minDays === "" || (num(p.metrics.offlineDays) ?? -1) >= Number(minDays)) &&
         (p.name + p.tag).toLowerCase().includes(search.toLowerCase()) &&
         (!inactiveOnly || (num(p.metrics.offlineDays) !== null && !p.metrics.offlineDays.incompletePeriod &&
           Number(p.metrics.offlineDays.value) >= offlineLimit)) &&
@@ -86,17 +101,17 @@ export function Members() {
       <Heading eyebrow="MEMBROS" title="Membros do clã" />
       <MemberNavigation week={week} />
       <p className="lede">
-        Consulte pontos, participação e doações. Filtre por cargo ou situação
-        e abra o perfil para ver o histórico do membro.
+        {offline ? "Tempo entre a última atividade do membro e a captura do elenco, do maior para o menor."
+          : "Consulte pontos, participação e doações. Filtre por cargo ou situação e abra o perfil para ver o histórico do membro."}
       </p>
-      {q.data && <section className="page-pulse" aria-label="Resumo dos membros">
+      {!offline && q.data && <section className="page-pulse" aria-label="Resumo dos membros">
         <div className="section-head">
           <h2>Resumo dos membros</h2>
         </div>
         <p className="muted">Indicadores do clã na semana consultada, antes dos filtros da lista.</p>
         <Metrics metrics={q.data.clan} keys={["currentMembers", "averageRecentPoints", "participationPercent", "observedWeeklyDonations"]} />
       </section>}
-      <div className="toolbar" aria-label="Período dos membros">
+      {!offline && <div className="toolbar" aria-label="Período dos membros">
         <label>
           Consultar semana de
           <input
@@ -124,8 +139,8 @@ export function Members() {
           />
           Comparar doações entre semanas
         </label>
-      </div>
-      {selectedWeek && (
+      </div>}
+      {!offline && selectedWeek && (
         <p className="muted">
           Semana de {date(selectedWeek)} · Calendário{" "}
           {String(
@@ -142,7 +157,10 @@ export function Members() {
           semana.
         </p>
       )}
-      <h2>Lista de membros</h2>
+      <div className="section-head">
+        <h2>{offline ? "Membros por tempo offline" : "Lista de membros"}</h2>
+        {!offline && <button onClick={() => updateFilter("ordem", "offlineDays")}>Dias offline</button>}
+      </div>
       {inactiveOnly && <button onClick={() => updateFilter("inativos", "")}>
         {Number.isFinite(offlineLimit) ? `Inativos há ${offlineLimit} dias ou mais` : "Somente inativos"} · Limpar filtro
       </button>}
@@ -202,11 +220,14 @@ export function Members() {
             "recentPoints",
           ].map((k) => (
             <option key={k} value={k}>
-              {k === "weeklyDonations" ? "Doações" : label(k)}
+              {k === "weeklyDonations" ? "Doações" : k === "offlineDays" ? "Dias offline" : label(k)}
             </option>
           ))}
         </select>
-        <label>
+        {offline ? <label>Mínimo de dias offline
+          <input type="number" min="0" step="1" placeholder="Todos" value={minDays}
+            onChange={e => setMinDays(e.target.validity.valid ? e.target.value : "")} />
+        </label> : <label>
           <input
             type="checkbox"
             checked={former}
@@ -215,11 +236,25 @@ export function Members() {
           {week
             ? "Incluir membros que saíram até o recorte"
             : "Incluir ex-membros"}
-        </label>
+        </label>}
       </div>
       <QueryState query={q}>
         <p className="muted">{players.length} membros encontrados</p>
-        {compare && selectedWeek && q.data ? (
+        {offline ? (
+          <Table headers={["Membro", "Tempo offline", "Última atividade", "Coleta do elenco"]}>
+            {players.map(p => {
+              const seconds = observedOfflineSeconds(p);
+              const activity = p.metrics.lastKnownActivity?.value;
+              const capture = p.metrics.offlineDays?.period.from;
+              return <tr key={p.tag}>
+                <td><Person player={p} /></td>
+                <td>{seconds === null ? "Sem leitura" : offlineDuration(seconds)}</td>
+                <td>{typeof activity === "string" ? dateTime(activity) : "Sem leitura"}</td>
+                <td>{capture ? dateTime(capture) : "Sem coleta"}</td>
+              </tr>;
+            })}
+          </Table>
+        ) : compare && selectedWeek && q.data ? (
           <DonationComparison
             key={selectedWeek}
             week={selectedWeek}
