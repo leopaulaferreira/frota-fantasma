@@ -1,3 +1,4 @@
+import { num, type Player } from "./api";
 import { mondayOf } from "./weeks";
 export interface WeeklyReviewMember {
   participation?: ParticipationContext;
@@ -42,6 +43,15 @@ export const saoPauloTime = (value: string | null) =>
   value
     ? new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
     : "Sem coleta";
+export function observedOfflineSeconds(player: Player) {
+  const days = num(player.metrics.offlineDays);
+  if (days === null) return null;
+  const capture = player.metrics.offlineDays.period.to;
+  const activity = player.metrics.lastKnownActivity?.value;
+  const elapsed = capture && typeof activity === "string" ? (Date.parse(capture) - Date.parse(activity)) / 1000 : NaN;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : days * 86400;
+}
+
 export function offlineDuration(seconds: number | null) {
   if (seconds === null) return "Atividade desconhecida";
   const days = Math.floor(seconds / 86400),

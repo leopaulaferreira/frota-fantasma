@@ -6,7 +6,7 @@ import { Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useAdmin } from "../lib/auth";
-import { api, ApiError, useApi, date, format, tagPath } from "../lib/api";
+import { api, ApiError, useApi, date, format, tagPath, type Player } from "../lib/api";
 import { type ActiveNotes, type LeaderNote } from "../lib/leadership";
 import {
   type WeeklyReviewReport,
@@ -17,6 +17,7 @@ import {
   type ReviewDecision,
   saoPauloTime,
   offlineDuration,
+  observedOfflineSeconds,
   reviewOrder,
   participationGroups,
 } from "../lib/weeklyReview";
@@ -693,6 +694,28 @@ function ReviewEvidence({column,member:p,decksOnly,decision}:{
   }
 }
 
+function LatestActivity({tag}: {tag: string}) {
+  const [open, setOpen] = useState(false);
+  return <details className="review-help" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Ver atividade atual</summary>
+    {open && <ActivityReading tag={tag} />}
+  </details>;
+}
+
+function ActivityReading({tag}: {tag: string}) {
+  const query = useApi<Player>("/analytics/players/" + tagPath(tag), 60000);
+  const player = query.data;
+  const activity = player?.metrics.lastKnownActivity;
+  return <QueryState query={query}>
+    {player && <section aria-label={"Última leitura de " + player.name}>
+      <b>{offlineDuration(observedOfflineSeconds(player))}</b>
+      <p>Última atividade · {saoPauloTime(typeof activity?.value === "string" ? activity.value : null)}</p>
+      <p>Coleta do elenco · {saoPauloTime(activity?.period.from ?? null)} (SP)</p>
+      {!player.currentMember && <small>Última leitura como membro do clã.</small>}
+    </section>}
+  </QueryState>;
+}
+
 function ReviewMember({
   player: p,
   position,
@@ -812,6 +835,7 @@ function ReviewMember({
           <div>
             <small>Tempo offline na captura</small>
             <b>{offlineDuration(p.offlineSeconds)}</b>
+            <LatestActivity key={p.tag} tag={p.tag} />
           </div>
           <div>
             <small>Última atividade oficial</small>

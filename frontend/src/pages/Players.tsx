@@ -2,7 +2,7 @@ import { ImmortalHistoryCard, type ImmortalHistoryEntry } from "../components/Im
 import { MemberWarChart } from "../components/MemberWarChart";
 import { MemberNavigation } from "../components/MemberNavigation";
 import { PlayerReview } from "../components/PlayerReview";
-import { offlineDuration } from "../lib/weeklyReview";
+import { offlineDuration, observedOfflineSeconds } from "../lib/weeklyReview";
 import { mondayOf, shiftWeek } from "../lib/weeks";
 import { useAdmin } from "../lib/auth";
 import { LeaderNotes } from "../components/LeaderNotes";
@@ -36,15 +36,6 @@ import {
   Empty,
   Paged,
 } from "../components/ui";
-function observedOfflineSeconds(player: Player) {
-  const days = num(player.metrics.offlineDays);
-  if (days === null) return null;
-  const capture = player.metrics.offlineDays.period.to;
-  const activity = player.metrics.lastKnownActivity?.value;
-  const elapsed = capture && typeof activity === "string" ? (Date.parse(capture) - Date.parse(activity)) / 1000 : NaN;
-  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : days * 86400;
-}
-
 export function Members() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();

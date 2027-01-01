@@ -279,3 +279,19 @@ test("Semana atual abre a segunda-feira desta semana em São Paulo", async ({ pa
   await page.reload();
   await expect(page.getByLabel("Semana da revisão", {exact:true})).toHaveValue("2026-12-28");
 });
+
+test("abre a última atividade pela tag dentro da revisão histórica", async ({page}) => {
+  const stamp = "2026-10-22T01:04:00Z";
+  const period = {from:stamp, to:stamp, basis:"MEMBER_SNAPSHOT"};
+  await page.route("**/api/analytics/players/%23BOTH", r => r.fulfill({json:{
+    name:"Duas regras", currentMember:true, tag:"#BOTH", metrics:{
+      offlineDays:{value:10, period}, lastKnownActivity:{value:"2026-10-12T00:59:00Z", period},
+    },
+  }}));
+  await page.goto("/expulsoes?week=2026-10-12&membro=%23BOTH");
+  await page.getByText("Ver atividade atual", {exact:true}).click();
+  const reading = page.getByRole("region", {name:"Última leitura de Duas regras"});
+  await expect(reading).toContainText("10d 0h 5min");
+  await expect(reading).toContainText("21/10/2026");
+  await expect(page.getByLabel("Semana da revisão", {exact:true})).toHaveValue("2026-10-12");
+});
